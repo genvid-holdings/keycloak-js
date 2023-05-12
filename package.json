@@ -1,16 +1,31 @@
 {
   "name": "keycloak-js",
-  "version": "${project.version}",
-  "description": "Keycloak Adapter",
-  "main": "dist/keycloak.js",
-  "module": "dist/keycloak.mjs",
-  "types": "dist/keycloak.d.ts",
+  "version": "0.0.1",
+  "description": "A client-side JavaScript OpenID Connect library that can be used to secure web or Capacitor native applications",
+  "main": "./dist/keycloak-capacitor.js",
+  "module": "./dist/keycloak-capacitor.mjs",
+  "types": "./dist/keycloak-capacitor.d.ts",
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "rollup --config --configPlugin typescript",
+    "build": "wireit",
     "prepublishOnly": "npm run build"
+  },
+  "wireit": {
+    "build": {
+      "command": "rollup --config --configPlugin typescript",
+      "files": [
+        "src/**",
+        "package.json",
+        "rollup.config.ts",
+        "tsconfig.json"
+      ],
+      "output": [
+        "dist/**",
+        "!dist/*.d.ts"
+      ]
+    }
   },
   "repository": {
     "type": "git",
@@ -21,24 +36,25 @@
   "homepage": "https://www.keycloak.org",
   "keywords": [
     "keycloak",
+    "capacitor",
     "sso",
     "oauth",
     "oauth2",
     "authentication"
   ],
   "devDependencies": {
-    "@rollup/plugin-commonjs": "^22.0.1",
-    "@rollup/plugin-inject": "^4.0.4",
-    "@rollup/plugin-node-resolve": "^13.1.3",
-    "@rollup/plugin-typescript": "^8.3.0",
-    "@types/node": "^18.0.3",
+    "@rollup/plugin-commonjs": "^24.1.0",
+    "@rollup/plugin-inject": "^5.0.3",
+    "@rollup/plugin-node-resolve": "^15.0.2",
+    "@rollup/plugin-terser": "^0.4.1",
+    "@rollup/plugin-typescript": "^11.1.0",
     "es6-promise": "^4.2.8",
-    "rollup": "^2.67.1",
-    "rollup-plugin-terser": "^7.0.2",
-    "typescript": "^4.5.5"
+    "rollup": "^3.21.3",
+    "wireit": "^0.9.5"
   },
   "dependencies": {
     "base64-js": "^1.5.1",
-    "js-sha256": "^0.9.0"
+    "js-sha256": "^0.9.0",
+    "tslib": "^2.5.0"
   }
 }
