@@ -1,10 +1,10 @@
 {
   "name": "keycloak-js",
-  "version": "21.0.0",
+  "version": "999.0.0-SNAPSHOT",
   "description": "A client-side JavaScript OpenID Connect library that can be used to secure web or Capacitor native applications",
-  "main": "./dist/keycloak-capacitor.js",
-  "module": "./dist/keycloak-capacitor.mjs",
-  "types": "./dist/keycloak-capacitor.d.ts",
+  "main": "./dist/keycloak.js",
+  "module": "./dist/keycloak.mjs",
+  "types": "./dist/keycloak.d.ts",
   "files": [
     "dist"
   ],
