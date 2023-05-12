@@ -21,18 +21,9 @@ if (typeof Promise === 'undefined') {
     throw Error('Keycloak requires an environment that supports Promises. Make sure that you include the appropriate polyfill.');
 }
 
-var loggedPromiseDeprecation = false;
-
-function logPromiseDeprecation() {
-    if (!loggedPromiseDeprecation) {
-        loggedPromiseDeprecation = true;
-        console.warn('[KEYCLOAK] Usage of legacy style promise methods such as `.error()` and `.success()` has been deprecated and support will be removed in future versions. Use standard style promise methods such as `.then() and `.catch()` instead.');
-    }
-}
-
 function Keycloak (config) {
     if (!(this instanceof Keycloak)) {
-        return new Keycloak(config);
+        throw new Error("The 'Keycloak' constructor must be invoked with 'new'.")
     }
 
     var kc = this;
@@ -61,7 +52,7 @@ function Keycloak (config) {
         kc.authenticated = false;
 
         callbackStorage = createCallbackStorage();
-        var adapters = ['default', 'cordova', 'cordova-native'];
+        var adapters = ['default', 'cordova', 'cordova-native', 'capacitor-native'];
 
         if (initOptions && adapters.indexOf(initOptions.adapter) > -1) {
             adapter = loadAdapter(initOptions.adapter);
@@ -1166,26 +1157,6 @@ function Keycloak (config) {
             p.reject = reject;
         });
 
-        p.promise.success = function(callback) {
-            logPromiseDeprecation();
-
-            this.then(function handleSuccess(value) {
-                callback(value);
-            });
-
-            return this;
-        }
-
-        p.promise.error = function(callback) {
-            logPromiseDeprecation();
-
-            this.catch(function handleError(error) {
-                callback(error);
-            });
-
-            return this;
-        }
-
         return p;
     }
 
@@ -1340,7 +1311,7 @@ function Keycloak (config) {
         if (!type || type == 'default') {
             return {
                 login: function(options) {
-                    window.location.replace(kc.createLoginUrl(options));
+                    window.location.assign(kc.createLoginUrl(options));
                     return createPromise().promise;
                 },
 
@@ -1350,7 +1321,7 @@ function Keycloak (config) {
                 },
 
                 register: function(options) {
-                    window.location.replace(kc.createRegisterUrl(options));
+                    window.location.assign(kc.createRegisterUrl(options));
                     return createPromise().promise;
                 },
 
@@ -1378,6 +1349,68 @@ function Keycloak (config) {
                     }
                 }
             };
+        }
+
+        if (type == 'capacitor-native') {
+            loginIframe.enable = false;
+
+            console.log("gv-kc -> 'capacitor-native'")
+            return {
+                login: function (options) {
+                    var promise = createPromise();
+                    var loginUrl = kc.createLoginUrl(options);
+                    console.log("gv-kc -> plugin: ", window.Capacitor.Plugins.App)
+                    const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
+                        var oauth = parseCallback(data.url);
+                        processCallback(oauth, promise);
+                        addUrlListener.remove();
+                    });
+                    window.open(loginUrl, '_system');
+                    return promise.promise;
+                },
+
+                logout: function (options) {
+                    var promise = createPromise();
+                    var logoutUrl = kc.createLogoutUrl(options);
+                    const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
+                        kc.clearToken();
+                        promise.setSuccess();
+                        addUrlListener.remove();
+                    });
+                    window.open(logoutUrl, '_system');
+                    return promise.promise;
+                },
+
+                register: function (options) {
+                    var promise = createPromise();
+                    var registerUrl = kc.createRegisterUrl(options);
+                    window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
+                        var oauth = parseCallback(data.url);
+                        processCallback(oauth, promise);
+                    });
+                    window.open(registerUrl, '_system');
+                    return promise.promise;
+                },
+
+                accountManagement: function () {
+                    var accountUrl = kc.createAccountUrl();
+                    if (typeof accountUrl !== 'undefined') {
+                        window.open(accountUrl, '_system');
+                    } else {
+                        throw "Not supported by the OIDC server";
+                    }
+                },
+
+                redirectUri: function (options) {
+                    if (options && options.redirectUri) {
+                        return options.redirectUri;
+                    } else if (kc.redirectUri) {
+                        return kc.redirectUri;
+                    } else {
+                        return "http://localhost";
+                    }
+                }
+            }
         }
 
         if (type == 'cordova') {
