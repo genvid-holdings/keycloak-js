@@ -1,0 +1,13 @@
+=========================================================================
+==  NOTICE file for use with the Apache License, Version 2.0,  ==
+==  in this case for the keycloak-js distribution.             ==
+=========================================================================
+
+Apache HTTP Server
+Copyright 2016 The Apache Software Foundation.
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+
+This software contains code derived from the keycloak-js adapter.
+The code is modified to support capacitor-native apps.
