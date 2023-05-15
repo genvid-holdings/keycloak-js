@@ -1,6 +1,6 @@
 {
   "name": "keycloak-js",
-  "version": "999.0.0-SNAPSHOT",
+  "version": "21.0.1",
   "description": "A client-side JavaScript OpenID Connect library that can be used to secure web or Capacitor native applications",
   "main": "./dist/keycloak.js",
   "module": "./dist/keycloak.mjs",
@@ -56,5 +56,6 @@
     "base64-js": "^1.5.1",
     "js-sha256": "^0.9.0",
     "tslib": "^2.5.0"
-  }
+  },
+  "bitbucket-build-number": "31"
 }
