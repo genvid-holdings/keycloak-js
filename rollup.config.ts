@@ -69,9 +69,9 @@ function defineOptions({
 
 export default defineConfig([
   ...defineOptions({
-    file: "keycloak-capacitor",
-    name: "Keycloak-capacitor",
-    amdId: "keycloak-capacitor",
+    file: "keycloak",
+    name: "Keycloak",
+    amdId: "keycloak",
   }),
   ...defineOptions({
     file: "keycloak-authz",

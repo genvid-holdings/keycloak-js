@@ -1359,7 +1359,6 @@ function Keycloak (config) {
                 login: function (options) {
                     var promise = createPromise();
                     var loginUrl = kc.createLoginUrl(options);
-                    console.log("gv-kc -> plugin: ", window.Capacitor.Plugins.App)
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
