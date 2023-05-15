@@ -70,7 +70,7 @@ function defineOptions({
 export default defineConfig([
   ...defineOptions({
     file: "keycloak",
-    name: "keycloak",
+    name: "Keycloak",
     amdId: "keycloak",
   }),
   ...defineOptions({
