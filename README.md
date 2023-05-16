@@ -22,7 +22,3 @@ Clone the repo, navigate to the root and run the following commands:
 ```
 
 _Note_: Don't remove the `.d.ts` files located in the `dist` folder. Those are not auto-generated.
-
-## Test with tnr-library
-
-Copy the entire `keycloak-js` folder after building the files and paste in the `tnr-library -> node_modules -> @genvid/keycloak-js` location. Follow the build process of `tnr-library` and test locally with demo-app.
