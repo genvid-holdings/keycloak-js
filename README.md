@@ -10,3 +10,15 @@ mobile apps built with Cordova, but, for Genvid needs we needed the support for 
 In this repo, we added `capacitor-native` adapter to handle the authentication flow for the mobile apps built with Capacitor. The modified file is [here](https://bitbucket.org/genvidtech/keycloak-js/src/main/src/keycloak.js).
 
 The documentation for Keycloak javascript adapters can be found in the [Keycloak documentation](https://www.keycloak.org/docs/latest/securing_apps/index.html#_javascript_adapter).
+
+## Local Development
+
+Clone the repo, navigate to the root and run the following commands:
+
+```
+  npm install
+  npm run build
+
+```
+
+_Note_: Don't remove the `.d.ts` files located in the `dist` folder. Those are not auto-generated.
