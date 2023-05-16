@@ -3,17 +3,9 @@ image: node:latest
 
 definitions:
   steps:
-
     - step: &build
         name: Build package
-        image:
-          name: 565245963810.dkr.ecr.us-east-1.amazonaws.com/saas-cicd-docker:latest
-          aws:
-            access-key: $AWS_ACCESS_KEY_ID
-            secret-key: $AWS_SECRET_ACCESS_KEY
         script:
-          - . setup-aws-env.sh "042370168969"
-          - . setup-codeartifact.sh
           - npm ci
           - npm run build
         artifacts:
@@ -22,8 +14,4 @@ definitions:
 pipelines:
   default:
     - parallel:
-        - step:
-            <<: *build
-            deployment: Development_Build
-
-
+        - step: *build
