@@ -1364,7 +1364,7 @@ function Keycloak (config) {
                         processCallback(oauth, promise);
                         addUrlListener.remove();
                     });
-                    window.open(loginUrl, '_system');
+                    window.location.assign(loginUrl)
                     return promise.promise;
                 },
 
@@ -1376,7 +1376,7 @@ function Keycloak (config) {
                         promise.setSuccess();
                         addUrlListener.remove();
                     });
-                    window.open(logoutUrl, '_system');
+                    window.location.assign(logoutUrl)
                     return promise.promise;
                 },
 
@@ -1387,14 +1387,14 @@ function Keycloak (config) {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
                     });
-                    window.open(registerUrl, '_system');
+                    window.location.assign(registerUrl)
                     return promise.promise;
                 },
 
                 accountManagement: function () {
                     var accountUrl = kc.createAccountUrl();
                     if (typeof accountUrl !== 'undefined') {
-                        window.open(accountUrl, '_system');
+                        window.location.assign(accountUrl)
                     } else {
                         throw "Not supported by the OIDC server";
                     }
