@@ -468,9 +468,10 @@ function Keycloak (config) {
     }
 
     kc.createLogoutUrl = function(options) {
+        var loginUrl = kc.createLoginUrl(options);
         var url = kc.endpoints.logout()
             + '?client_id=' + encodeURIComponent(kc.clientId)
-            + '&post_logout_redirect_uri=' + encodeURIComponent(adapter.redirectUri(options, false));
+            + '&post_logout_redirect_uri=' + encodeURIComponent(loginUrl);
 
         if (kc.idToken) {
             url += '&id_token_hint=' + encodeURIComponent(kc.idToken);
