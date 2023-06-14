@@ -1146,6 +1146,7 @@ function Keycloak (config) {
         var p = {
             setSuccess: function(result) {
                 p.resolve(result);
+                
             },
 
             setError: function(result) {
@@ -1359,42 +1360,58 @@ function Keycloak (config) {
                 login: function (options) {
                     var promise = createPromise();
                     var loginUrl = kc.createLoginUrl(options);
+                    var inAppBrowser = window.Capacitor.Plugins.Browser;
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
                         addUrlListener.remove();
+                        console.log("window close login");
+                        inAppBrowser.close();
                     });
-                    window.location.assign(loginUrl)
+                    console.log("go to kc login window");
+                    inAppBrowser.open({url: loginUrl});
                     return promise.promise;
                 },
 
                 logout: function (options) {
                     var promise = createPromise();
                     var logoutUrl = kc.createLogoutUrl(options);
+                    var inAppBrowser = window.Capacitor.Plugins.Browser;
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         kc.clearToken();
                         promise.setSuccess();
                         addUrlListener.remove();
+                        console.log("window close logout");
+                        inAppBrowser.close();
                     });
-                    window.location.assign(logoutUrl)
+                    console.log("go to kc logout window, logouturl ", logoutUrl);
+                    // window.open(logoutUrl, '_self')
+                    inAppBrowser.open({ url: logoutUrl });
+                    // inAppBrowser.close();
                     return promise.promise;
                 },
 
                 register: function (options) {
                     var promise = createPromise();
                     var registerUrl = kc.createRegisterUrl(options);
+                    var inAppBrowser = window.Capacitor.Plugins.Browser;
                     window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
+                        console.log("window close register");
+                        inAppBrowser.close();
                     });
-                    window.location.assign(registerUrl)
+                    // window.location.assign(registerUrl)
+                    inAppBrowser.open({ url: registerUrl });
                     return promise.promise;
                 },
 
                 accountManagement: function () {
                     var accountUrl = kc.createAccountUrl();
+                    var registerUrl = kc.createRegisterUrl(options);
                     if (typeof accountUrl !== 'undefined') {
-                        window.location.assign(accountUrl)
+                        // window.location.assign(accountUrl)
+                        inAppBrowser.open({ url: accountUrl });
                     } else {
                         throw "Not supported by the OIDC server";
                     }
@@ -1772,3 +1789,4 @@ function Keycloak (config) {
 }
 
 export default Keycloak;
+
