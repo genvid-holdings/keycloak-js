@@ -1355,7 +1355,7 @@ function Keycloak (config) {
         if (type == 'capacitor-native') {
             loginIframe.enable = false;
 
-            console.log("gv-kc Bushra -> 'capacitor-native'")
+            console.log("gv-kc -> 'capacitor-native'")
             return {
                 login: function (options) {
                     var promise = createPromise();
@@ -1373,7 +1373,7 @@ function Keycloak (config) {
                     });
 
                     if (inAppBrowser) {
-                      console.log("go to kc login in-app");
+                      console.log("go to kc login in-app browser");
                       inAppBrowser.open({url: loginUrl});
                     }
                     else {
@@ -1398,7 +1398,7 @@ function Keycloak (config) {
                     });
                     
                     if (inAppBrowser) {
-                      console.log("go to kc logout in-app");
+                      console.log("go to kc logout in-app browser");
                       inAppBrowser.open({url: logoutUrl});
                     }
                     else {
@@ -1422,7 +1422,7 @@ function Keycloak (config) {
                     });
 
                     if (inAppBrowser) {
-                      console.log("go to kc register in-app");
+                      console.log("go to kc register in-app browser");
                       inAppBrowser.open({url: registerUrl});
                     }
                     else {
@@ -1437,7 +1437,7 @@ function Keycloak (config) {
                     var inAppBrowser = window.Capacitor.Plugins.Browser;
                     if (typeof accountUrl !== 'undefined') {
                         if (inAppBrowser) {
-                          console.log("go to kc acct in-app");
+                          console.log("go to kc acct in-app browser");
                           inAppBrowser.open({url: accountUrl});
                         }
                         else {
