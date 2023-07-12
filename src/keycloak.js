@@ -1356,30 +1356,31 @@ function Keycloak (config) {
             loginIframe.enable = false;
 
             console.log("gv-kc -> 'capacitor-native'")
+
+            var handleBrowserOpen = (inAppBrowser, url) => {
+              if (inAppBrowser) {
+                console.log("Open in-app browser");
+                inAppBrowser.open({url: url});
+              }
+              else {
+                console.log("Open system browser");
+                window.location.assign(url);
+              }
+            };
+
             return {
                 login: function (options) {
                     var promise = createPromise();
                     var loginUrl = kc.createLoginUrl(options);
                     var inAppBrowser = window.Capacitor.Plugins.Browser;
-                    console.log("inAppBrowser ", JSON.stringify(inAppBrowser));
+                    console.log("inAppBrowser no-close ", JSON.stringify(inAppBrowser));
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
                         addUrlListener.remove();
-                        if (inAppBrowser) {
-                          console.log("in-app browser close login");
-                          inAppBrowser.close();
-                        }
                     });
 
-                    if (inAppBrowser) {
-                      console.log("go to kc login in-app browser");
-                      inAppBrowser.open({url: loginUrl});
-                    }
-                    else {
-                      console.log("go to kc login system browser");
-                      window.location.assign(loginUrl);
-                    }
+                    handleBrowserOpen(inAppBrowser, loginUrl);
                     return promise.promise;
                 },
 
@@ -1391,20 +1392,9 @@ function Keycloak (config) {
                         kc.clearToken();
                         promise.setSuccess();
                         addUrlListener.remove();
-                        if (inAppBrowser) {
-                          console.log("in-app browser close logout");
-                          inAppBrowser.close();
-                        }
                     });
                     
-                    if (inAppBrowser) {
-                      console.log("go to kc logout in-app browser");
-                      inAppBrowser.open({url: logoutUrl});
-                    }
-                    else {
-                      console.log("go to kc logout system browser");
-                      window.location.assign(logoutUrl);
-                    }
+                    handleBrowserOpen(inAppBrowser, logoutUrl);
                     return promise.promise;
                 },
 
@@ -1415,20 +1405,9 @@ function Keycloak (config) {
                     window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
-                        if (inAppBrowser) {
-                          console.log("in-app browser close register");
-                          inAppBrowser.close();
-                        }
                     });
 
-                    if (inAppBrowser) {
-                      console.log("go to kc register in-app browser");
-                      inAppBrowser.open({url: registerUrl});
-                    }
-                    else {
-                      console.log("go to kc register system browser");
-                      window.location.assign(registerUrl);
-                    }
+                    handleBrowserOpen(inAppBrowser, registerUrl);
                     return promise.promise;
                 },
 
@@ -1436,14 +1415,7 @@ function Keycloak (config) {
                     var accountUrl = kc.createAccountUrl();
                     var inAppBrowser = window.Capacitor.Plugins.Browser;
                     if (typeof accountUrl !== 'undefined') {
-                        if (inAppBrowser) {
-                          console.log("go to kc acct in-app browser");
-                          inAppBrowser.open({url: accountUrl});
-                        }
-                        else {
-                          console.log("go to kc acct system browser");
-                          window.location.assign(accountUrl);
-                        }
+                        handleBrowserOpen(inAppBrowser, accountUrl);
                     } else {
                         throw "Not supported by the OIDC server";
                     }
