@@ -1378,6 +1378,9 @@ function Keycloak (config) {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
                         addUrlListener.remove();
+                        if (inAppBrowser) {
+                          inAppBrowser.close(); // Required for iOS
+                        }
                     });
 
                     handleBrowserOpen(inAppBrowser, loginUrl);
@@ -1392,6 +1395,9 @@ function Keycloak (config) {
                         kc.clearToken();
                         promise.setSuccess();
                         addUrlListener.remove();
+                        if (inAppBrowser) {
+                          inAppBrowser.close(); // Required for iOS
+                        }
                     });
                     
                     handleBrowserOpen(inAppBrowser, logoutUrl);
@@ -1405,6 +1411,9 @@ function Keycloak (config) {
                     window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         var oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
+                        if (inAppBrowser) {
+                          inAppBrowser.close(); // Required for iOS
+                        }
                     });
 
                     handleBrowserOpen(inAppBrowser, registerUrl);
