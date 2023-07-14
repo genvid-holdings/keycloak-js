@@ -1358,7 +1358,7 @@ function Keycloak (config) {
             console.log("gv-kc -> 'capacitor-native'");
 
             let browserManuallyClosed = true;
-            const handleBrowserOpen = (inAppBrowser, url) => {
+            const handleBrowserOpen = async (inAppBrowser, url) => {
               if (inAppBrowser) {
                 console.log("Open in-app browser");
                 inAppBrowser.open({url: url});
@@ -1369,12 +1369,12 @@ function Keycloak (config) {
               }
             };
 
-            const handleBrowserCloseEvent = (inAppBrowser) => {
+            const handleBrowserCloseEvent = async (inAppBrowser) => {
               if (inAppBrowser) {
                 inAppBrowser.addListener('browserFinished', () => {
-                  if(browserManuallyClosed) {
-                    kc.clearToken();
-                    kc.login();
+                console.log("browserManuallyClosed ", browserManuallyClosed);
+                  if(browserManuallyClosed && !kc.authenticated) {
+                    setTimeout(() => kc.login(), 1000);
                   }
                 });
               }
@@ -1389,15 +1389,16 @@ function Keycloak (config) {
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         const oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
-                        browserManuallyClosed = false;
                         addUrlListener.remove();
+                        browserManuallyClosed = false;
                         if (inAppBrowser) {
                           inAppBrowser.close(); // Required for iOS
                         }
                       });
                       
-                    handleBrowserOpen(inAppBrowser, loginUrl);
-                    handleBrowserCloseEvent(inAppBrowser);
+                    handleBrowserOpen(inAppBrowser, loginUrl).then(() => {
+                        handleBrowserCloseEvent(inAppBrowser);
+                    });
                     return promise.promise;
                 },
 
@@ -1415,8 +1416,9 @@ function Keycloak (config) {
                         }
                       });
                       
-                    handleBrowserOpen(inAppBrowser, logoutUrl);
-                    handleBrowserCloseEvent(inAppBrowser);
+                    handleBrowserOpen(inAppBrowser, logoutUrl).then(() => {
+                        handleBrowserCloseEvent(inAppBrowser);
+                    });
                     return promise.promise;
                 },
 
@@ -1433,8 +1435,9 @@ function Keycloak (config) {
                         }
                       });
                       
-                    handleBrowserOpen(inAppBrowser, registerUrl);
-                    handleBrowserCloseEvent(inAppBrowser);
+                    handleBrowserOpen(inAppBrowser, registerUrl).then(() => {
+                        handleBrowserCloseEvent(inAppBrowser);
+                    });
                     return promise.promise;
                 },
 
@@ -1442,7 +1445,9 @@ function Keycloak (config) {
                     const accountUrl = kc.createAccountUrl();
                     const inAppBrowser = window.Capacitor.Plugins.Browser;
                     if (typeof accountUrl !== 'undefined') {
-                        handleBrowserOpen(inAppBrowser, accountUrl);
+                        handleBrowserOpen(inAppBrowser, accountUrl).then(() => {
+                            handleBrowserCloseEvent(inAppBrowser);
+                        });
                     } else {
                         throw "Not supported by the OIDC server";
                     }
