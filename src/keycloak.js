@@ -1373,6 +1373,7 @@ function Keycloak (config) {
               if (inAppBrowser) {
                 inAppBrowser.addListener('browserFinished', () => {
                 console.log("browserManuallyClosed ", browserManuallyClosed);
+                  kc.clearToken();
                   if(browserManuallyClosed && !kc.authenticated) {
                     setTimeout(() => kc.login(), 1000);
                   }
