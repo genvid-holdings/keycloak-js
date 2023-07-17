@@ -1150,7 +1150,7 @@ function Keycloak (config) {
             },
 
             setError: function(result) {
-                p.reject(result);
+              p.reject(result);
             }
         };
         p.promise = new Promise(function(resolve, reject) {
@@ -1355,9 +1355,10 @@ function Keycloak (config) {
         if (type == 'capacitor-native') {
             loginIframe.enable = false;
 
-            console.log("gv-kc -> 'capacitor-native'")
+            console.log("gv-kc -> 'capacitor-native'");
 
-            var handleBrowserOpen = (inAppBrowser, url) => {
+            let browserManuallyClosed = true;
+            const handleBrowserOpen = async (inAppBrowser, url) => {
               if (inAppBrowser) {
                 console.log("Open in-app browser");
                 inAppBrowser.open({url: url});
@@ -1368,63 +1369,86 @@ function Keycloak (config) {
               }
             };
 
+            const handleBrowserCloseEvent = async (inAppBrowser) => {
+              if (inAppBrowser) {
+                inAppBrowser.addListener('browserFinished', () => {
+                console.log("browserManuallyClosed ", browserManuallyClosed);
+                  kc.clearToken();
+                  if(browserManuallyClosed && !kc.authenticated) {
+                    setTimeout(() => kc.login(), 1000); //Timer required for iOS
+                  }
+                });
+              }
+            }
+
             return {
                 login: function (options) {
-                    var promise = createPromise();
-                    var loginUrl = kc.createLoginUrl(options);
-                    var inAppBrowser = window.Capacitor.Plugins.Browser;
-                    console.log("inAppBrowser no-close ", JSON.stringify(inAppBrowser));
+                    const promise = createPromise();
+                    const loginUrl = kc.createLoginUrl(options);
+                    const inAppBrowser = window.Capacitor.Plugins.Browser;
+                    console.log("inAppBrowser ", JSON.stringify(inAppBrowser));
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
-                        var oauth = parseCallback(data.url);
+                        const oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
                         addUrlListener.remove();
+                        browserManuallyClosed = false;
                         if (inAppBrowser) {
                           inAppBrowser.close(); // Required for iOS
                         }
+                      });
+                      
+                    handleBrowserOpen(inAppBrowser, loginUrl).then(() => {
+                        handleBrowserCloseEvent(inAppBrowser);
                     });
-
-                    handleBrowserOpen(inAppBrowser, loginUrl);
                     return promise.promise;
                 },
 
                 logout: function (options) {
-                    var promise = createPromise();
-                    var logoutUrl = kc.createLogoutUrl(options);
-                    var inAppBrowser = window.Capacitor.Plugins.Browser;
+                    const promise = createPromise();
+                    const logoutUrl = kc.createLogoutUrl(options);
+                    const inAppBrowser = window.Capacitor.Plugins.Browser;
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         kc.clearToken();
                         promise.setSuccess();
                         addUrlListener.remove();
+                        browserManuallyClosed = false;
                         if (inAppBrowser) {
                           inAppBrowser.close(); // Required for iOS
                         }
+                      });
+                      
+                    handleBrowserOpen(inAppBrowser, logoutUrl).then(() => {
+                        handleBrowserCloseEvent(inAppBrowser);
                     });
-                    
-                    handleBrowserOpen(inAppBrowser, logoutUrl);
                     return promise.promise;
                 },
 
                 register: function (options) {
-                    var promise = createPromise();
-                    var registerUrl = kc.createRegisterUrl(options);
-                    var inAppBrowser = window.Capacitor.Plugins.Browser;
+                    const promise = createPromise();
+                    const registerUrl = kc.createRegisterUrl(options);
+                    const inAppBrowser = window.Capacitor.Plugins.Browser;
                     window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
-                        var oauth = parseCallback(data.url);
+                        const oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
+                        browserManuallyClosed = false;
                         if (inAppBrowser) {
                           inAppBrowser.close(); // Required for iOS
                         }
+                      });
+                      
+                    handleBrowserOpen(inAppBrowser, registerUrl).then(() => {
+                        handleBrowserCloseEvent(inAppBrowser);
                     });
-
-                    handleBrowserOpen(inAppBrowser, registerUrl);
                     return promise.promise;
                 },
 
                 accountManagement: function () {
-                    var accountUrl = kc.createAccountUrl();
-                    var inAppBrowser = window.Capacitor.Plugins.Browser;
+                    const accountUrl = kc.createAccountUrl();
+                    const inAppBrowser = window.Capacitor.Plugins.Browser;
                     if (typeof accountUrl !== 'undefined') {
-                        handleBrowserOpen(inAppBrowser, accountUrl);
+                        handleBrowserOpen(inAppBrowser, accountUrl).then(() => {
+                            handleBrowserCloseEvent(inAppBrowser);
+                        });
                     } else {
                         throw "Not supported by the OIDC server";
                     }
