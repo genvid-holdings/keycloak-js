@@ -1375,7 +1375,7 @@ function Keycloak (config) {
                 console.log("browserManuallyClosed ", browserManuallyClosed);
                   kc.clearToken();
                   if(browserManuallyClosed && !kc.authenticated) {
-                    setTimeout(() => kc.login(), 1000);
+                    setTimeout(() => kc.login(), 1000); //Timer required for iOS
                   }
                 });
               }
