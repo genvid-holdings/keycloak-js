@@ -25,7 +25,7 @@ _Note_: Don't remove the `.d.ts` files located in the `dist` folder. Those are n
 
 ## Errors
 
-When a user is promted a browser to authenticate, if the browser is closed and the user is not authenticated at the end, the callback `onAuthError` is called with parameters:
+When a user is prompted a browser to authenticate, if the browser is closed and the user is not authenticated at the end, the callback `onAuthError` is called with parameters:
 
 ```
 {
