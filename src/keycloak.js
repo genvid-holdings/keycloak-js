@@ -1372,6 +1372,7 @@ function Keycloak(config) {
       const handleBrowserCloseEvent = async (inAppBrowser) => {
         if (inAppBrowser) {
           inAppBrowser.addListener('browserFinished', () => {
+
             console.log("browserManuallyClosed ", browserManuallyClosed);
             
             if (browserManuallyClosed && !kc.authenticated) {
