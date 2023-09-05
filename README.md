@@ -22,3 +22,14 @@ Clone the repo, navigate to the root and run the following commands:
 ```
 
 _Note_: Don't remove the `.d.ts` files located in the `dist` folder. Those are not auto-generated.
+
+## Errors
+
+When a user is promted a browser to authenticate, if the browser is closed and the user is not authenticated at the end, the callback `onAuthError` is called with parameters:
+
+```
+{
+  error: 'NotAuthenticated',
+  error_description: 'User not authenticated',
+}
+```
