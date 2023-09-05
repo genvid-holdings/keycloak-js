@@ -1376,10 +1376,7 @@ function Keycloak(config) {
             
             if (browserManuallyClosed && !kc.authenticated) {
               kc.clearToken();
-              kc.onAuthError && kc.onAuthError({
-                error: 'NotAuthenticated',
-                error_description: 'User not authenticated',
-              });
+              kc.onAuthError && kc.onAuthError();
             }
           });
         }
