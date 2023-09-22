@@ -22,3 +22,16 @@ Clone the repo, navigate to the root and run the following commands:
 ```
 
 _Note_: Don't remove the `.d.ts` files located in the `dist` folder. Those are not auto-generated.
+
+## Device Authorization Flow
+
+This custom version of the library supports Device Authorization Flow through a
+new adapter, `device`, and adds two callbacks:
+
+* `onDeviceOpenUrl(url)`: to be called if the client is able to display the
+  resource another way (for example, by relaying to a different application,
+  etc.). If no callback is provided, `window.open` will be used.
+
+* `onDeviceDisplayURL(info)`: to be called when verification uri are available.
+  If no callback is provided, `onDeviceOpenUrl(info.verification_uri_complete)`
+  will be used.
