@@ -52,7 +52,7 @@ function Keycloak (config) {
         kc.authenticated = false;
 
         callbackStorage = createCallbackStorage();
-        var adapters = ['default', 'cordova', 'cordova-native', 'capacitor-native'];
+        var adapters = ['default', 'cordova', 'cordova-native', 'capacitor-native', 'device'];
 
         if (initOptions && adapters.indexOf(initOptions.adapter) > -1) {
             adapter = loadAdapter(initOptions.adapter);
@@ -1309,6 +1309,7 @@ function Keycloak (config) {
     }
 
     function loadAdapter(type) {
+        logInfo("Loading adapter ", type || "default");
         if (!type || type == 'default') {
             return {
                 login: function(options) {
@@ -1355,18 +1356,16 @@ function Keycloak (config) {
         if (type == 'capacitor-native') {
             loginIframe.enable = false;
 
-            console.log("gv-kc -> 'capacitor-native'");
-
             let browserManuallyClosed = true;
             const handleBrowserOpen = async (inAppBrowser, url) => {
-              if (inAppBrowser) {
-                console.log("Open in-app browser");
-                inAppBrowser.open({url: url});
-              }
-              else {
-                console.log("Open system browser");
-                window.location.assign(url);
-              }
+                if (inAppBrowser) {
+                    logInfo("Open in-app browser");
+                    inAppBrowser.open({ url: url });
+                }
+                else {
+                    logInfo("Open system browser");
+                    window.location.assign(url);
+                }
             };
 
             const handleBrowserCloseEvent = async (inAppBrowser) => {
@@ -1389,17 +1388,17 @@ function Keycloak (config) {
                     const promise = createPromise();
                     const loginUrl = kc.createLoginUrl(options);
                     const inAppBrowser = window.Capacitor.Plugins.Browser;
-                    console.log("inAppBrowser ", JSON.stringify(inAppBrowser));
+                    logInfo("inAppBrowser ", JSON.stringify(inAppBrowser));
                     const addUrlListener = window.Capacitor.Plugins.App.addListener('appUrlOpen', (data) => {
                         const oauth = parseCallback(data.url);
                         processCallback(oauth, promise);
                         addUrlListener.remove();
                         browserManuallyClosed = false;
                         if (inAppBrowser) {
-                          inAppBrowser.close(); // Required for iOS
+                            inAppBrowser.close(); // Required for iOS
                         }
-                      });
-                      
+                    });
+
                     handleBrowserOpen(inAppBrowser, loginUrl).then(() => {
                         handleBrowserCloseEvent(inAppBrowser);
                     });
@@ -1466,6 +1465,158 @@ function Keycloak (config) {
                         return "http://localhost";
                     }
                 }
+            }
+        }
+
+        if (type == 'device') {
+            // TODO: Could be used to check the device token.
+            loginIframe.enable = false;
+
+            const openUrl = kc.onDeviceOpenUrl || ((url) => {
+                window.open(url, "_blank");
+            });
+
+            const displayUserCode = kc.onDeviceDisplayUserCode || ((info) => {
+                openUrl(info.verification_uri_complete);
+            });
+
+            const getScope = (options) => {
+                var scope = options && options.scope || kc.scope;
+                if (!scope) {
+                    // if scope is not set, default to "openid"
+                    scope = "openid";
+                } else if (scope.indexOf("openid") === -1) {
+                    // if openid scope is missing, prefix the given scopes with it
+                    scope = "openid " + scope;
+                }
+                return scope;
+            }
+
+            const getDeviceAuthInfo = (options) => {
+                var url = kc.endpoints.authorize() + '/device';
+                var req = new XMLHttpRequest();
+                var scope = getScope(options);
+                req.open('POST', url, true);
+                req.setRequestHeader('Accept', 'application/json');
+                req.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+                var params = 'client_id=' + encodeURIComponent(kc.clientId);
+                params += '&response_mode=' + encodeURIComponent(kc.responseMode);
+                params += '&response_type=' + encodeURIComponent(kc.responseType);
+                params += '&scope=' + encodeURIComponent(scope);
+
+                var promise = createPromise();
+
+                req.onreadystatechange = function () {
+                    if (req.readyState == 4) {
+                        if (req.status == 200) {
+                            const deviceAuth = JSON.parse(req.responseText);
+                            promise.setSuccess(deviceAuth);
+                        } else {
+                            promise.setError(`Device Authentication Error (${req.status}): ${req.responseText}`);
+                        }
+                    }
+                }
+
+                req.send(params);
+
+                return promise.promise;
+            };
+
+            const getToken = (info) => {
+                var url = kc.endpoints.token();
+                var req = new XMLHttpRequest();
+                req.open('POST', url, true);
+                req.setRequestHeader('Accept', 'application/json');
+                req.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+                var params = 'client_id=' + encodeURIComponent(kc.clientId);
+                params += '&grant_type=urn:ietf:params:oauth:grant-type:device_code';
+                // params += '&grant_type=urn:ietf:params:oauth:grant-type:authorization_code';
+                params += '&device_code=' + encodeURIComponent(info.device_code);
+                req.withCredentials = true
+
+                var promise = createPromise();
+
+                req.onreadystatechange = function () {
+                    if (req.readyState == 4) {
+                        if (req.status == 200) {
+                            const token = JSON.parse(req.responseText);
+                            promise.setSuccess(token);
+                        } else {
+                            promise.setError(`Get Token Error (${req.status}): ${req.responseText}`);
+                        }
+                    }
+                }
+
+                req.send(params);
+
+                return promise.promise;
+            };
+
+            const deviceLogin = async (options) => {
+                var info = undefined;
+                try {
+                    info = await getDeviceAuthInfo(options);
+                    displayUserCode(info);
+                } catch (err) {
+                    logWarn(`Error connecting device: ${err}`);
+                    throw "Cannot connect."
+                }
+
+                const deadline = Date.now() + info.expires_in * 1000;
+                while (Date.now() < deadline) {
+                    try {
+                        var timeLocal = Date.now();
+                        const tokenResponse = await getToken(info);
+                        timeLocal = (timeLocal + Date.now()) / 2;
+                        setToken(tokenResponse['access_token'], tokenResponse['refresh_token'], tokenResponse['id_token'], timeLocal);
+                        kc.onAuthSuccess && kc.onAuthSuccess();
+                        return
+                    } catch (err) {
+                        // TODO: check errors to filter expected errors.
+                        logInfo(`Error retrieving token: ${err}`);
+                        // added some jitter (not necessary but good practices).
+                        const interval = info.interval * 1000 * (1.0 + Math.random() / 2);
+                        if (Date.now() + interval < deadline) {
+                            logInfo(`retrying in ${interval / 1000}s...`);
+                            await new Promise(f => setTimeout(f, interval));
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                throw "Login timeout";
+            };
+
+            return {
+                login: function (options) {
+                    return deviceLogin(options);
+                },
+
+                logout: function(options) {
+                    var url = kc.endpoints.logout();
+                    url += '?client_id=' + encodeURIComponent(kc.clientId);
+                    openUrl(url);
+                    // TODO: No way to determine when and if the logout happen.
+                    return createPromise().promise;
+                },
+
+                register: function(options) {
+                    var scope = getScope(options);
+                    var url = kc.endpoints.register();
+                    url += 'client_id=' + encodeURIComponent(kc.clientId);
+                    url += '&scope=' + encodeURIComponent(scope);
+    
+                    openUrl(url);
+                    return createPromise().promise;
+                },
+
+                accountManagement : function() {
+                    var url = kc.getRealmUrl();
+                    url += "/account";
+                    url += "?referrer=" + encodeURIComponent(kc.clientId);
+                    openUrl(url);
+                    return createPromise().promise;
+                },
             }
         }
 
