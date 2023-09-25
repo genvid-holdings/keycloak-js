@@ -1369,15 +1369,18 @@ function Keycloak (config) {
             };
 
             const handleBrowserCloseEvent = async (inAppBrowser) => {
-                if (inAppBrowser) {
-                    inAppBrowser.addListener('browserFinished', () => {
-                        logInfo("browserManuallyClosed ", browserManuallyClosed);
-                        kc.clearToken();
-                        if (browserManuallyClosed && !kc.authenticated) {
-                            setTimeout(() => kc.login(), 1000); //Timer required for iOS
-                        }
+              if (inAppBrowser) {
+                inAppBrowser.addListener('browserFinished', () => {
+                  console.log("browserManuallyClosed ", browserManuallyClosed);
+                  if (browserManuallyClosed && !kc.authenticated) {
+                    kc.clearToken();
+                    kc.onAuthError && kc.onAuthError({
+                      error: 'NotAuthenticated',
+                      error_description: 'User not authenticated',
                     });
-                }
+                  }
+                });
+              }
             }
 
             return {
