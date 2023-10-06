@@ -183,6 +183,18 @@ function Keycloak (config) {
                 });
             }
 
+            var doRegister = function(prompt) {
+                if (!prompt) {
+                    options.prompt = 'none';
+                }
+
+                kc.register(options).then(function () {
+                    initPromise.setSuccess();
+                }).catch(function (error) {
+                    initPromise.setError(error);
+                });
+            }
+
             var checkSsoSilently = function() {
                 var ifrm = document.createElement("iframe");
                 var src = kc.createLoginUrl({prompt: 'none', redirectUri: kc.silentCheckSsoRedirectUri});
@@ -226,7 +238,7 @@ function Keycloak (config) {
                     }
                     break;
                 case 'login-required':
-                    doLogin(true);
+                    doRegister(true);
                     break;
                 default:
                     throw 'Invalid value for onLoad';
