@@ -238,6 +238,9 @@ function Keycloak (config) {
                     }
                     break;
                 case 'login-required':
+                    doLogin(true);
+                    break;
+                case 'register-required':
                     doRegister(true);
                     break;
                 default:
