@@ -410,6 +410,11 @@ function Keycloak(config) {
   }
 
   kc.createLoginUrl = function (options) {
+    if (kc.onLoginUrlCreation) {
+      kc.onLoginUrlCreation(options);
+      console.log("jf-debug-> 'options': ", options);
+    }
+
     var state = createUUID();
     var nonce = createUUID();
 
@@ -479,6 +484,7 @@ function Keycloak(config) {
       url += "&kc_action=" + encodeURIComponent(options.action);
     }
 
+    console.log("jf-debug-> 'options': ", options);
     if (options && options.locale) {
       url += "&ui_locales=" + encodeURIComponent(options.locale);
     }
