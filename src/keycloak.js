@@ -410,6 +410,10 @@ function Keycloak(config) {
   }
 
   kc.createLoginUrl = function (options) {
+    if (kc.onLoginUrlCreation) {
+      kc.onLoginUrlCreation(options);
+    }
+
     var state = createUUID();
     var nonce = createUUID();
 
