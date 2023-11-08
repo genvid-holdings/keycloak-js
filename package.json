@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "build": "wireit",
-    "prepublishOnly": "pnpm run build"
+    "prepublishOnly": "npm run build"
   },
   "wireit": {
     "build": {
