@@ -343,6 +343,13 @@ export interface KeycloakTokenParsed {
 	[key: string]: any; // Add other attributes here.
 }
 
+export interface KeycloakDeviceAuthorization {
+  user_code: string;
+  verification_uri: string;
+  verification_uri_complete: string;
+  expires_in: number;
+}
+
 export interface KeycloakResourceAccess {
 	[key: string]: KeycloakRoles
 }
@@ -525,6 +532,22 @@ declare class Keycloak {
 	* Called when a AIA has been requested by the application.
 	*/
 	onActionUpdate?(status: 'success'|'cancelled'|'error'): void;
+
+  /**
+   * Called in device adapter when we need to open an URL.
+   * Default to `window.open(url)`.
+   */
+  onDeviceOpenUrl?(url): void;
+  /**
+   * Called in device adapter to display the user code.
+   * Could also be used to redirect the user if available.
+   * Default to `onDeviceOpenUrl(response.verification_uri_complete)`.
+   */
+  onDeviceDisplayUserCode?(response: KeycloakDeviceAuthorization): void;
+  /**
+   * Allows the addition of the login options
+   */
+  onLoginUrlCreation?(keycloakLoginOptions: KeycloakLoginOptions): void;
 
 	/**
 	* Called to initialize the adapter.
