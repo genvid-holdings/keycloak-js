@@ -56,5 +56,5 @@
     "js-sha256": "^0.10.1",
     "jwt-decode": "^4.0.0"
   },
-  "bitbucket-build-number": "44"
+  "bitbucket-build-number": "45"
 }
