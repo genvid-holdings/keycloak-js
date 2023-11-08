@@ -1,7 +1,7 @@
 {
   "name": "@genvid/keycloak-js",
   "version": "22.0.5",
-  "description": "A client-side JavaScript OpenID Connect library that can be used to secure web applications",
+  "description": "A client-side JavaScript OpenID Connect library that can be used to secure web or Capacitor native applications",
   "main": "./dist/keycloak.js",
   "module": "./dist/keycloak.mjs",
   "types": "./dist/keycloak.d.ts",
