@@ -49,127 +49,6 @@ function Keycloak(config) {
     }
   }
 
-  var loginWithPlayGames = function (options) {
-    console.log("loginWithPlayGames - ", options.playGamesPlayerID);
-    loginIframe.enable = false;
-
-      const getScope = (options) => {
-        var scope = (options && options.scope) || kc.scope;
-        if (!scope) {
-          // if scope is not set, default to "openid"
-          scope = "openid";
-        } else if (scope.indexOf("openid") === -1) {
-          // if openid scope is missing, prefix the given scopes with it
-          scope = "openid " + scope;
-        }
-        return scope;
-      };
-
-      const getPlayGamesAuthInfo = (options) => {
-        var url = kc.endpoints.authorize() + "/pgs";
-        var req = new XMLHttpRequest();
-        var scope = getScope(options);
-        req.open("POST", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-        var params = "client_id=" + encodeURIComponent(kc.clientId);
-        params += "&response_mode=" + encodeURIComponent(kc.responseMode);
-        params += "&response_type=" + encodeURIComponent(kc.responseType);
-        params += "&scope=" + encodeURIComponent(scope);
-        params += "&player_id=" + encodeURIComponent(options.playGamesPlayerID);
-
-        var promise = createPromise();
-
-        req.onreadystatechange = function () {
-          if (req.readyState == 4) {
-            if (req.status == 200) {
-              const playGamesAuth = JSON.parse(req.responseText);
-              promise.setSuccess(playGamesAuth);
-            } else {
-              promise.setError(`play Games Authentication Error (${req.status}): ${req.responseText}`);
-            }
-          }
-        };
-
-        req.send(params);
-
-        return promise.promise;
-      };
-
-      const getToken = (info) => {
-        var url = kc.endpoints.token();
-        var req = new XMLHttpRequest();
-        req.open("POST", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-        var params = "client_id=" + encodeURIComponent(kc.clientId);
-        params += "&grant_type=urn:ietf:params:oauth:grant-type:pgs_code";
-        params += "&pgs_code=" + encodeURIComponent(info.pgs_code);
-        req.withCredentials = true;
-
-        var promise = createPromise();
-
-        req.onreadystatechange = function () {
-          if (req.readyState == 4) {
-            if (req.status == 200) {
-              const token = JSON.parse(req.responseText);
-              promise.setSuccess(token);
-            } else {
-              promise.setError(`Get Token Error (${req.status}): ${req.responseText}`);
-            }
-          }
-        };
-
-        req.send(params);
-
-        return promise.promise;
-      };
-
-      const playGamesLogin = async (options) => {
-        var info = undefined;
-        try {
-          info = await getPlayGamesAuthInfo(options);
-          getToken(info);
-        } catch (err) {
-          logWarn(`Error connecting to PGS: ${err}`);
-          throw "Cannot connect to PGS.";
-        }
-
-        throw "Login timeout";
-      };
-
-      return {
-        login: function (options) {
-          return playGamesLogin(options);
-        },
-
-        logout: function (options) {
-          var url = kc.endpoints.logout();
-          url += "?client_id=" + encodeURIComponent(kc.clientId);
-          openUrl(url);
-          return createPromise().promise;
-        },
-
-        register: function (options) {
-          var scope = getScope(options);
-          var url = kc.endpoints.register();
-          url += "client_id=" + encodeURIComponent(kc.clientId);
-          url += "&scope=" + encodeURIComponent(scope);
-
-          openUrl(url);
-          return createPromise().promise;
-        },
-
-        accountManagement: function () {
-          var url = kc.getRealmUrl();
-          url += "/account";
-          url += "?referrer=" + encodeURIComponent(kc.clientId);
-          openUrl(url);
-          return createPromise().promise;
-        },
-      };
-  }
-
   var useNonce = true;
   var logInfo = createLogger(console.info);
   var logWarn = createLogger(console.warn);
@@ -196,9 +75,6 @@ function Keycloak(config) {
     }
 
     if (initOptions) {
-      // if(initOptions.playGamesPlayerID) {
-      //   loginWithPlayGames(initOptions);
-      // }
 
       if (typeof initOptions.useNonce !== "undefined") {
         useNonce = initOptions.useNonce;
