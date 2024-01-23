@@ -59,9 +59,6 @@ function Keycloak(config) {
     callbackStorage = createCallbackStorage();
     var adapters = ["default", "cordova", "cordova-native", "capacitor-native", "device"];
 
-    console.log("init playGamesPlayerID ", initOptions.playGamesPlayerID);
-    console.log("init playGamesAuthCode ", initOptions.playGamesAuthCode);
-
     if (initOptions && adapters.indexOf(initOptions.adapter) > -1) {
       adapter = loadAdapter(initOptions.adapter);
     } else if (initOptions && typeof initOptions.adapter === "object") {
@@ -513,7 +510,6 @@ function Keycloak(config) {
     }
 
     callbackStorage.add(callbackState);
-    console.log("Login url ", url);
 
     return url;
   };
