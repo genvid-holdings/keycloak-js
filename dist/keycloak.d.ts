@@ -174,6 +174,18 @@ export interface KeycloakInitOptions {
    * @default 10000
    */
   messageReceiveTimeout?: number;
+
+  /**
+   * Play Games player ID
+   *
+   */
+  playGamesPlayerID?: string;
+
+  /**
+   * Play Games Authentication code
+   *
+   */
+  playGamesAuthCode?: string;
 }
 
 export interface KeycloakLoginOptions {

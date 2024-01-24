@@ -72,6 +72,7 @@ function Keycloak(config) {
     }
 
     if (initOptions) {
+
       if (typeof initOptions.useNonce !== "undefined") {
         useNonce = initOptions.useNonce;
       }
@@ -465,6 +466,14 @@ function Keycloak(config) {
 
     if (options && options.prompt) {
       url += "&prompt=" + encodeURIComponent(options.prompt);
+    }
+
+    if (options && options.playGamesPlayerID) {
+      url += "&pgs_player_id=" + encodeURIComponent(options.playGamesPlayerID);
+    }
+
+    if (options && options.playGamesAuthCode) {
+      url += "&pgs_auth_code=" + encodeURIComponent(options.playGamesAuthCode);
     }
 
     if (options && options.maxAge) {
