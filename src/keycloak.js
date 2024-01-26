@@ -57,7 +57,6 @@ function Keycloak(config) {
     kc.authenticated = false;
 
     console.debug("init option playerID ", initOptions.playGamesPlayerID);
-    console.debug("init option authcode ", initOptions.playGamesAuthCode);
 
     callbackStorage = createCallbackStorage();
     var adapters = ["default", "cordova", "cordova-native", "capacitor-native", "device"];
@@ -417,7 +416,6 @@ function Keycloak(config) {
     if (kc.onLoginUrlCreation) {
       kc.onLoginUrlCreation(options);
       console.debug("Login option playerID ", options.playGamesPlayerID);
-      console.debug("Login option authcode ", options.playGamesAuthCode);
     }
 
     var state = createUUID();
