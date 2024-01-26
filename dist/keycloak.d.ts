@@ -251,6 +251,18 @@ export interface KeycloakLoginOptions {
    * Example of use: { zoom: "no", hardwareback: "yes" }
    */
   cordovaOptions?: { [optionName: string]: string };
+
+  /**
+   * Play Games player ID
+   *
+   */
+  playGamesPlayerID?: string;
+
+  /**
+   * Play Games Authentication code
+   *
+   */
+  playGamesAuthCode?: string;
 }
 
 export interface KeycloakLogoutOptions {
