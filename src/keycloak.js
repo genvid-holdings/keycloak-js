@@ -1125,6 +1125,7 @@ function Keycloak(config) {
   function parseCallback(url) {
     var oauth = parseCallbackUrl(url);
     if (!oauth) {
+      console.log("No oauth");
       return;
     }
 
@@ -1143,6 +1144,7 @@ function Keycloak(config) {
   }
 
   function parseCallbackUrl(url) {
+    console.log("parseCallbackUrl, kc.flow ", url, kc.flow);
     var supportedParams;
     switch (kc.flow) {
       case "standard":
@@ -1179,9 +1181,11 @@ function Keycloak(config) {
 
     var queryIndex = url.indexOf("?");
     var fragmentIndex = url.indexOf("#");
+    console.log("queryIndex ", queryIndex);
 
     var newUrl;
     var parsed;
+    console.log("kc.responseMode ", kc.responseMode);
 
     if (kc.responseMode === "query" && queryIndex !== -1) {
       newUrl = url.substring(0, queryIndex);
@@ -1203,9 +1207,11 @@ function Keycloak(config) {
       }
     }
 
+    console.log("parsed ", parsed);
     if (parsed && parsed.oauthParams) {
+      console.log("parsed.oauthParams ", parsed.oauthParams);
       if (kc.flow === "standard" || kc.flow === "hybrid") {
-        if ((parsed.oauthParams.code || parsed.oauthParams.error) && parsed.oauthParams.state) {
+        if ((parsed.oauthParams.code || parsed.oauthParams.error) && parsed.oauthParams.session_state) {
           parsed.oauthParams.newUrl = newUrl;
           return parsed.oauthParams;
         }
@@ -1237,6 +1243,7 @@ function Keycloak(config) {
         result.paramsString += p[i];
       }
     }
+    console.log("result.oauthParams.code ", result);
     return result;
   }
 
@@ -1609,12 +1616,11 @@ function Keycloak(config) {
         url += "&response_mode=" + encodeURIComponent(kc.responseMode);
         url += "&response_type=" + encodeURIComponent(kc.responseType);
         url += "&scope=" + encodeURIComponent(scope);
-        url += "&pgs_player_id=" + encodeURIComponent("2");
+        url += "&pgs_player_id=" + encodeURIComponent("bushra_local");
 
         req.open("GET", url, true);
-        //req.setRequestHeader("Accept", "application/json");
-       // req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-
+        // req.setRequestHeader("Accept", "application/json");
+        // req.setRequestHeader("Content-Type", "text/plain");
 
 
         var promise = createPromise();
@@ -1668,19 +1674,21 @@ function Keycloak(config) {
 
       const deviceLogin = async (options) => {
         var info = undefined;
+        var promise = createPromise();
         try {
           console.log("before getDeviceAuthInfo")
           info = await getDeviceAuthInfo(options);
           console.log("after getDeviceAuthInfo")
-          if (info.code){          
-            console.log("info code received")
-            const oauth = parseCallback(info.url);          
+          if (info.redirect_uri){          
+            console.log("info code received info ", JSON.stringify(info));
+            const oauth = parseCallback(info.redirect_uri);          
             processCallback(oauth, promise);
+            return promise.promise;
           }else{
             console.log("no info")
+            //displayUserCode(info);
           }
           
-          //displayUserCode(info);
         } catch (err) {
           logWarn(`Error connecting device: ${err}`);
           throw "Cannot connect.";
