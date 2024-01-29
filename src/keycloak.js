@@ -787,7 +787,6 @@ function Keycloak(config) {
     var prompt = oauth.prompt;
 
     var timeLocal = new Date().getTime();
-
     if (oauth["kc_action_status"]) {
       kc.onActionUpdate && kc.onActionUpdate(oauth["kc_action_status"]);
     }
@@ -879,8 +878,9 @@ function Keycloak(config) {
     function setupOidcEndoints(oidcConfiguration) {
       if (!oidcConfiguration) {
         kc.endpoints = {
-          authorize: function () {
-            return getRealmUrl() + "/protocol/openid-connect/auth";
+          authorize: function () {            
+            //return getRealmUrl() + "/protocol/openid-connect/auth";
+            return getRealmUrl() + "/auth-custom/device";
           },
           token: function () {
             return getRealmUrl() + "/protocol/openid-connect/token";
@@ -1128,6 +1128,7 @@ function Keycloak(config) {
       return;
     }
 
+    console.log("oauth ", oauth)
     var oauthState = callbackStorage.get(oauth.state);
 
     if (oauthState) {
@@ -1218,6 +1219,7 @@ function Keycloak(config) {
   }
 
   function parseCallbackParams(paramsString, supportedParams) {
+    console.log("parsing paramsString ", paramsString);
     var p = paramsString.split("&");
     var result = {
       paramsString: "",
@@ -1599,16 +1601,21 @@ function Keycloak(config) {
       };
 
       const getDeviceAuthInfo = (options) => {
-        var url = kc.endpoints.authorize() + "/device";
+        console.log("starting authentication ");
+        var url = getRealmUrl() + "/auth-custom/device?";
         var req = new XMLHttpRequest();
         var scope = getScope(options);
-        req.open("POST", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-        var params = "client_id=" + encodeURIComponent(kc.clientId);
-        params += "&response_mode=" + encodeURIComponent(kc.responseMode);
-        params += "&response_type=" + encodeURIComponent(kc.responseType);
-        params += "&scope=" + encodeURIComponent(scope);
+        url += "client_id=" + encodeURIComponent(kc.clientId);
+        url += "&response_mode=" + encodeURIComponent(kc.responseMode);
+        url += "&response_type=" + encodeURIComponent(kc.responseType);
+        url += "&scope=" + encodeURIComponent(scope);
+        url += "&pgs_player_id=" + encodeURIComponent("2");
+
+        req.open("GET", url, true);
+        //req.setRequestHeader("Accept", "application/json");
+       // req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+
+
 
         var promise = createPromise();
 
@@ -1616,6 +1623,7 @@ function Keycloak(config) {
           if (req.readyState == 4) {
             if (req.status == 200) {
               const deviceAuth = JSON.parse(req.responseText);
+              console.log("deviceAuth ", deviceAuth);
               promise.setSuccess(deviceAuth);
             } else {
               promise.setError(`Device Authentication Error (${req.status}): ${req.responseText}`);
@@ -1623,7 +1631,7 @@ function Keycloak(config) {
           }
         };
 
-        req.send(params);
+        req.send();
 
         return promise.promise;
       };
@@ -1661,41 +1669,51 @@ function Keycloak(config) {
       const deviceLogin = async (options) => {
         var info = undefined;
         try {
+          console.log("before getDeviceAuthInfo")
           info = await getDeviceAuthInfo(options);
-          displayUserCode(info);
+          console.log("after getDeviceAuthInfo")
+          if (info.code){          
+            console.log("info code received")
+            const oauth = parseCallback(info.url);          
+            processCallback(oauth, promise);
+          }else{
+            console.log("no info")
+          }
+          
+          //displayUserCode(info);
         } catch (err) {
           logWarn(`Error connecting device: ${err}`);
           throw "Cannot connect.";
         }
-
+        
         const deadline = Date.now() + info.expires_in * 1000;
-        while (Date.now() < deadline) {
-          try {
-            var timeLocal = Date.now();
-            const tokenResponse = await getToken(info);
-            timeLocal = (timeLocal + Date.now()) / 2;
-            setToken(
-              tokenResponse["access_token"],
-              tokenResponse["refresh_token"],
-              tokenResponse["id_token"],
-              timeLocal
-            );
-            kc.onAuthSuccess && kc.onAuthSuccess();
-            return;
-          } catch (err) {
-            // TODO: check errors to filter expected errors.
-            logInfo(`Error retrieving token: ${err}`);
-            // added some jitter (not necessary but good practices).
-            const interval = info.interval * 1000 * (1.0 + Math.random() / 2);
-            if (Date.now() + interval < deadline) {
-              logInfo(`retrying in ${interval / 1000}s...`);
-              await new Promise((f) => setTimeout(f, interval));
-            } else {
-              break;
-            }
-          }
-        }
-        throw "Login timeout";
+        // while (Date.now() < deadline) {
+        //   try {
+        //     var timeLocal = Date.now();
+        //     const tokenResponse = await getToken(info);
+        //     timeLocal = (timeLocal + Date.now()) / 2;
+        //     setToken(
+        //       tokenResponse["access_token"],
+        //       tokenResponse["refresh_token"],
+        //       tokenResponse["id_token"],
+        //       timeLocal
+        //     );
+        //     kc.onAuthSuccess && kc.onAuthSuccess();
+        //     return;
+        //   } catch (err) {
+        //     // TODO: check errors to filter expected errors.
+        //     logInfo(`Error retrieving token: ${err}`);
+        //     // added some jitter (not necessary but good practices).
+        //     const interval = info.interval * 1000 * (1.0 + Math.random() / 2);
+        //     if (Date.now() + interval < deadline) {
+        //       logInfo(`retrying in ${interval / 1000}s...`);
+        //       await new Promise((f) => setTimeout(f, interval));
+        //     } else {
+        //       break;
+        //     }
+        //   }
+        // }
+        //throw "Login timeout";
       };
 
       return {
