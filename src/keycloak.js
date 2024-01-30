@@ -881,7 +881,7 @@ function Keycloak(config) {
       if (!oidcConfiguration) {
         kc.endpoints = {
           authorize: function () {     
-            var auth_endpoint = getRealmUrl() + "/protocol/openid-connect/auth";
+            var auth_endpoint = getRealmUrl() + "/auth-custom/device";
             console.log(`${TAG} options playerID `, options);
             // if(options.playGamesPlayerID) {
             //   var auth_endpoint = getRealmUrl() + "/auth-custom/device";
@@ -1618,13 +1618,24 @@ function Keycloak(config) {
         var url = getRealmUrl() + "/auth-custom/device?";
         var req = new XMLHttpRequest();
         var scope = getScope(options);
-        url += "client_id=" + encodeURIComponent(kc.clientId);
-        url += "&response_mode=" + encodeURIComponent(kc.responseMode);
-        url += "&response_type=" + encodeURIComponent(kc.responseType);
-        url += "&scope=" + encodeURIComponent(scope);
-        url += "&pgs_player_id=" + encodeURIComponent("bushra_local");
 
         req.open("GET", url, true);
+        req.setRequestHeader("Accept", "application/json");
+        req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+        var params = "client_id=" + encodeURIComponent(kc.clientId);
+        params += "&response_mode=" + encodeURIComponent(kc.responseMode);
+        params += "&response_type=" + encodeURIComponent(kc.responseType);
+        params += "&scope=" + encodeURIComponent(scope);
+        params += "&pgs_player_id=" + encodeURIComponent("bushra_local");
+
+
+        // url += "client_id=" + encodeURIComponent(kc.clientId);
+        // url += "&response_mode=" + encodeURIComponent(kc.responseMode);
+        // url += "&response_type=" + encodeURIComponent(kc.responseType);
+        // url += "&scope=" + encodeURIComponent(scope);
+        // url += "&pgs_player_id=" + encodeURIComponent("bushra_local");
+        // req.open("GET", url, true);
+        
         // req.setRequestHeader("Accept", "application/json");
         // req.setRequestHeader("Content-Type", "text/plain");
 
@@ -1643,7 +1654,7 @@ function Keycloak(config) {
           }
         };
 
-        req.send();
+        req.send(params);
 
         return promise.promise;
       };
