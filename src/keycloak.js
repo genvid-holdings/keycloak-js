@@ -17,6 +17,8 @@
 import base64 from "base64-js";
 import sha256 from "js-sha256";
 
+var TAG="keycloak-js ->";
+
 if (typeof Promise === "undefined") {
   throw Error(
     "Keycloak requires an environment that supports Promises. Make sure that you include the appropriate polyfill."
@@ -878,9 +880,13 @@ function Keycloak(config) {
     function setupOidcEndoints(oidcConfiguration) {
       if (!oidcConfiguration) {
         kc.endpoints = {
-          authorize: function () {            
-            //return getRealmUrl() + "/protocol/openid-connect/auth";
-            return getRealmUrl() + "/auth-custom/device";
+          authorize: function () {     
+            var auth_endpoint = getRealmUrl() + "/protocol/openid-connect/auth";
+            console.log(`${TAG} options playerID `, options);
+            // if(options.playGamesPlayerID) {
+            //   var auth_endpoint = getRealmUrl() + "/auth-custom/device";
+            // }
+            return auth_endpoint;
           },
           token: function () {
             return getRealmUrl() + "/protocol/openid-connect/token";
@@ -1125,11 +1131,11 @@ function Keycloak(config) {
   function parseCallback(url) {
     var oauth = parseCallbackUrl(url);
     if (!oauth) {
-      console.log("No oauth");
+      console.log(`${TAG} No oauth`);
       return;
     }
 
-    console.log("oauth ", oauth)
+    console.log(`${TAG} oauth `, oauth)
     var oauthState = callbackStorage.get(oauth.state);
 
     if (oauthState) {
@@ -1144,7 +1150,7 @@ function Keycloak(config) {
   }
 
   function parseCallbackUrl(url) {
-    console.log("parseCallbackUrl, kc.flow ", url, kc.flow);
+    console.log(`${TAG} parseCallbackUrl, kc.flow `, url, kc.flow);
     var supportedParams;
     switch (kc.flow) {
       case "standard":
@@ -1211,7 +1217,7 @@ function Keycloak(config) {
     if (parsed && parsed.oauthParams) {
       console.log("parsed.oauthParams ", parsed.oauthParams);
       if (kc.flow === "standard" || kc.flow === "hybrid") {
-        if ((parsed.oauthParams.code || parsed.oauthParams.error) && parsed.oauthParams.session_state) {
+        if ((parsed.oauthParams.code || parsed.oauthParams.error) && (parsed.oauthParams.session_state || parsed.oauthParams.state)) {
           parsed.oauthParams.newUrl = newUrl;
           return parsed.oauthParams;
         }
@@ -1608,7 +1614,7 @@ function Keycloak(config) {
       };
 
       const getDeviceAuthInfo = (options) => {
-        console.log("starting authentication ");
+        console.log(`${TAG} starting authentication `);
         var url = getRealmUrl() + "/auth-custom/device?";
         var req = new XMLHttpRequest();
         var scope = getScope(options);
@@ -1629,7 +1635,7 @@ function Keycloak(config) {
           if (req.readyState == 4) {
             if (req.status == 200) {
               const deviceAuth = JSON.parse(req.responseText);
-              console.log("deviceAuth ", deviceAuth);
+              console.log(`${TAG} deviceAuth `, deviceAuth);
               promise.setSuccess(deviceAuth);
             } else {
               promise.setError(`Device Authentication Error (${req.status}): ${req.responseText}`);
