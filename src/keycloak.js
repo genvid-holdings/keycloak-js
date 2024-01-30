@@ -815,7 +815,7 @@ function Keycloak(config) {
       req.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
 
       params += "&client_id=" + encodeURIComponent(kc.clientId);
-      params += "&redirect_uri=" + oauth.redirectUri;
+      params += "&redirect_uri=https://localhost:5173/";
 
       if (oauth.pkceCodeVerifier) {
         params += "&code_verifier=" + oauth.pkceCodeVerifier;
@@ -1136,7 +1136,7 @@ function Keycloak(config) {
     }
 
     console.log(`${TAG} oauth `, oauth)
-    var oauthState = callbackStorage.get(oauth.state);
+    var oauthState = callbackStorage.get(oauth.session_state);
 
     if (oauthState) {
       oauth.valid = true;
@@ -1619,7 +1619,22 @@ function Keycloak(config) {
         var req = new XMLHttpRequest();
         var scope = getScope(options);
 
-        req.open("GET", url, true);
+        var state = createUUID();
+        var nonce = createUUID();
+
+        var redirectUri = "https://localhost:5173/";
+
+        var callbackState = {
+          state: state,
+          nonce: nonce,
+          redirectUri: encodeURIComponent(redirectUri),
+        };
+
+        if (options && options.prompt) {
+          callbackState.prompt = options.prompt;
+        }
+
+        req.open("POST", url, true);
         req.setRequestHeader("Accept", "application/json");
         req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
         var params = "client_id=" + encodeURIComponent(kc.clientId);
@@ -1627,6 +1642,16 @@ function Keycloak(config) {
         params += "&response_type=" + encodeURIComponent(kc.responseType);
         params += "&scope=" + encodeURIComponent(scope);
         params += "&pgs_player_id=" + encodeURIComponent("bushra_local");
+
+        if (kc.pkceMethod) {
+          var codeVerifier = generateCodeVerifier(96);
+          callbackState.pkceCodeVerifier = codeVerifier;
+          var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
+          params += "&code_challenge=" + pkceChallenge;
+          params += "&code_challenge_method=" + kc.pkceMethod;
+        }
+
+        callbackStorage.add(callbackState);
 
 
         // url += "client_id=" + encodeURIComponent(kc.clientId);
@@ -1703,7 +1728,7 @@ function Keycloak(config) {
             return promise.promise;
           }else{
             console.log("no info")
-            //displayUserCode(info);
+            // displayUserCode(info);
           }
           
         } catch (err) {
