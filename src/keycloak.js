@@ -889,11 +889,7 @@ function Keycloak(config) {
       if (!oidcConfiguration) {
         kc.endpoints = {
           authorize: function () {  
-            var auth_endpoint = getRealmUrl() + "/protocol/openid-connect/auth";
-            if (kc.playGamesPlayerID) {
-              auth_endpoint = getRealmUrl() + "/auth-custom/device";
-            }   
-            return auth_endpoint;
+            return getRealmUrl() + "/protocol/openid-connect/auth";
           },
           token: function () {
             return getRealmUrl() + "/protocol/openid-connect/token";
@@ -1138,11 +1134,9 @@ function Keycloak(config) {
   function parseCallback(url) {
     var oauth = parseCallbackUrl(url);
     if (!oauth) {
-      console.log(`${TAG} No oauth`);
       return;
     }
 
-    console.log(`${TAG} oauth `, oauth)
     var oauthState = callbackStorage.get(oauth.state);
 
     if (oauthState) {
@@ -1157,7 +1151,6 @@ function Keycloak(config) {
   }
 
   function parseCallbackUrl(url) {
-    console.log(`${TAG} parseCallbackUrl, kc.flow `, url, kc.flow);
     var supportedParams;
     switch (kc.flow) {
       case "standard":
@@ -1194,11 +1187,9 @@ function Keycloak(config) {
 
     var queryIndex = url.indexOf("?");
     var fragmentIndex = url.indexOf("#");
-    console.log("queryIndex ", queryIndex);
 
     var newUrl;
     var parsed;
-    console.log("kc.responseMode ", kc.responseMode);
 
     if (kc.responseMode === "query" && queryIndex !== -1) {
       newUrl = url.substring(0, queryIndex);
@@ -1220,11 +1211,9 @@ function Keycloak(config) {
       }
     }
 
-    console.log("parsed ", parsed);
     if (parsed && parsed.oauthParams) {
-      console.log("parsed.oauthParams ", parsed.oauthParams);
       if (kc.flow === "standard" || kc.flow === "hybrid") {
-        if ((parsed.oauthParams.code || parsed.oauthParams.error) && (parsed.oauthParams.state)) {
+        if ((parsed.oauthParams.code || parsed.oauthParams.error) && parsed.oauthParams.state) {
           parsed.oauthParams.newUrl = newUrl;
           return parsed.oauthParams;
         }
@@ -1238,7 +1227,6 @@ function Keycloak(config) {
   }
 
   function parseCallbackParams(paramsString, supportedParams) {
-    console.log("parsing paramsString ", paramsString);
     var p = paramsString.split("&");
     var result = {
       paramsString: "",
@@ -1256,7 +1244,6 @@ function Keycloak(config) {
         result.paramsString += p[i];
       }
     }
-    console.log("result.oauthParams.code ", result);
     return result;
   }
 
@@ -1621,8 +1608,7 @@ function Keycloak(config) {
       };
 
       const getDeviceAuthInfo = (options) => {
-        console.log(`${TAG} starting authentication `);
-        var url = kc.endpoints.authorize();
+        var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
         var req = new XMLHttpRequest();
         var scope = getScope(options);
 
@@ -1630,8 +1616,6 @@ function Keycloak(config) {
         var nonce = createUUID();
 
         var redirectUri = kc.redirectUri || "http://localhost";
-        console.log(`${TAG} redirectUri `, redirectUri);
-        console.log(`${TAG} kc `, kc);
 
         var callbackState = {
           state: state,
@@ -1678,7 +1662,7 @@ function Keycloak(config) {
           if (req.readyState == 4) {
             if (req.status == 200) {
               const deviceAuth = JSON.parse(req.responseText);
-              console.log(`${TAG} deviceAuth `, deviceAuth);
+              console.debug(`${TAG} deviceAuth `, deviceAuth);
               promise.setSuccess(deviceAuth);
             } else {
               promise.setError(`Device Authentication Error (${req.status}): ${req.responseText}`);
@@ -1725,17 +1709,15 @@ function Keycloak(config) {
         var info = undefined;
         var promise = createPromise();
         try {
-          console.log("before getDeviceAuthInfo")
           info = await getDeviceAuthInfo(options);
-          console.log("after getDeviceAuthInfo options ", options);
           if (info.redirect_uri){          
-            console.log("info code received info ", JSON.stringify(info));
+            console.debug(`${TAG} pgs auth info: `, JSON.stringify(info));
             const oauth = parseCallback(info.redirect_uri);          
             processCallback(oauth, promise);
             return promise.promise;
           }else{
-            console.log("no info")
-            // displayUserCode(info);
+            console.debug(`${TAG} No automatic pgs auth. Use device flow.`)
+            displayUserCode(info);
           }
           
         } catch (err) {
@@ -1744,33 +1726,33 @@ function Keycloak(config) {
         }
         
         const deadline = Date.now() + info.expires_in * 1000;
-        // while (Date.now() < deadline) {
-        //   try {
-        //     var timeLocal = Date.now();
-        //     const tokenResponse = await getToken(info);
-        //     timeLocal = (timeLocal + Date.now()) / 2;
-        //     setToken(
-        //       tokenResponse["access_token"],
-        //       tokenResponse["refresh_token"],
-        //       tokenResponse["id_token"],
-        //       timeLocal
-        //     );
-        //     kc.onAuthSuccess && kc.onAuthSuccess();
-        //     return;
-        //   } catch (err) {
-        //     // TODO: check errors to filter expected errors.
-        //     logInfo(`Error retrieving token: ${err}`);
-        //     // added some jitter (not necessary but good practices).
-        //     const interval = info.interval * 1000 * (1.0 + Math.random() / 2);
-        //     if (Date.now() + interval < deadline) {
-        //       logInfo(`retrying in ${interval / 1000}s...`);
-        //       await new Promise((f) => setTimeout(f, interval));
-        //     } else {
-        //       break;
-        //     }
-        //   }
-        // }
-        //throw "Login timeout";
+        while (Date.now() < deadline) {
+          try {
+            var timeLocal = Date.now();
+            const tokenResponse = await getToken(info);
+            timeLocal = (timeLocal + Date.now()) / 2;
+            setToken(
+              tokenResponse["access_token"],
+              tokenResponse["refresh_token"],
+              tokenResponse["id_token"],
+              timeLocal
+            );
+            kc.onAuthSuccess && kc.onAuthSuccess();
+            return;
+          } catch (err) {
+            // TODO: check errors to filter expected errors.
+            logInfo(`Error retrieving token: ${err}`);
+            // added some jitter (not necessary but good practices).
+            const interval = info.interval * 1000 * (1.0 + Math.random() / 2);
+            if (Date.now() + interval < deadline) {
+              logInfo(`retrying in ${interval / 1000}s...`);
+              await new Promise((f) => setTimeout(f, interval));
+            } else {
+              break;
+            }
+          }
+        }
+        throw "Login timeout";
       };
 
       return {
