@@ -823,7 +823,7 @@ function Keycloak(config) {
       req.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
 
       params += "&client_id=" + encodeURIComponent(kc.clientId);
-      params += "&redirect_uri=" + encodeURIComponent(kc.redirectUri);
+      params += "&redirect_uri=" + kc.redirectUri;
 
       if (oauth.pkceCodeVerifier) {
         params += "&code_verifier=" + oauth.pkceCodeVerifier;
