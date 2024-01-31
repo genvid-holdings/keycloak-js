@@ -77,6 +77,14 @@ function Keycloak(config) {
 
     if (initOptions) {
 
+      if (typeof initOptions.playGamesPlayerID !== "undefined") {
+        kc.playGamesPlayerID = initOptions.playGamesPlayerID;
+      }
+
+      if (typeof initOptions.playGamesAuthCode !== "undefined") {
+        kc.playGamesAuthCode = initOptions.playGamesAuthCode;
+      }
+
       if (typeof initOptions.useNonce !== "undefined") {
         useNonce = initOptions.useNonce;
       }
@@ -882,10 +890,6 @@ function Keycloak(config) {
         kc.endpoints = {
           authorize: function () {     
             var auth_endpoint = getRealmUrl() + "/auth-custom/device";
-            console.log(`${TAG} options playerID `, options);
-            // if(options.playGamesPlayerID) {
-            //   var auth_endpoint = getRealmUrl() + "/auth-custom/device";
-            // }
             return auth_endpoint;
           },
           token: function () {
@@ -1615,7 +1619,7 @@ function Keycloak(config) {
 
       const getDeviceAuthInfo = (options) => {
         console.log(`${TAG} starting authentication `);
-        var url = getRealmUrl() + "/auth-custom/device?";
+        var url = kc.endpoints.authorize();
         var req = new XMLHttpRequest();
         var scope = getScope(options);
 
@@ -1643,10 +1647,16 @@ function Keycloak(config) {
         params += "&response_mode=" + encodeURIComponent(kc.responseMode);
         params += "&response_type=" + encodeURIComponent(kc.responseType);
         params += "&scope=" + encodeURIComponent(scope);
-        params += "&pgs_player_id=" + encodeURIComponent("bushra_local");
         params += "&redirect_uri=" + encodeURIComponent(redirectUri);
         params += "&state=" + encodeURIComponent(state);
         params += "&nonce=" + encodeURIComponent(nonce);
+
+        if(kc.playGamesPlayerID) {
+          params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+        }
+        if(kc.playGamesAuthCode) {
+          params += "&pgs_auth_code=" + encodeURIComponent(kc.playGamesAuthCode);
+        }
 
         if (kc.pkceMethod) {
           var codeVerifier = generateCodeVerifier(96);
@@ -1658,19 +1668,6 @@ function Keycloak(config) {
         }
 
         callbackStorage.add(callbackState);
-        console.log(`${TAG} localStorage `, localStorage);
-
-
-        // url += "client_id=" + encodeURIComponent(kc.clientId);
-        // url += "&response_mode=" + encodeURIComponent(kc.responseMode);
-        // url += "&response_type=" + encodeURIComponent(kc.responseType);
-        // url += "&scope=" + encodeURIComponent(scope);
-        // url += "&pgs_player_id=" + encodeURIComponent("bushra_local");
-        // req.open("GET", url, true);
-        
-        // req.setRequestHeader("Accept", "application/json");
-        // req.setRequestHeader("Content-Type", "text/plain");
-
 
         var promise = createPromise();
 
@@ -1727,7 +1724,7 @@ function Keycloak(config) {
         try {
           console.log("before getDeviceAuthInfo")
           info = await getDeviceAuthInfo(options);
-          console.log("after getDeviceAuthInfo")
+          console.log("after getDeviceAuthInfo options ", options);
           if (info.redirect_uri){          
             console.log("info code received info ", JSON.stringify(info));
             const oauth = parseCallback(info.redirect_uri);          
