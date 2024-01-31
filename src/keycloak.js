@@ -17,7 +17,7 @@
 import base64 from "base64-js";
 import sha256 from "js-sha256";
 
-var TAG="keycloak-js ->";
+var TAG="keycloak-js:";
 
 if (typeof Promise === "undefined") {
   throw Error(
@@ -815,7 +815,7 @@ function Keycloak(config) {
       req.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
 
       params += "&client_id=" + encodeURIComponent(kc.clientId);
-      params += "&redirect_uri=https://localhost:5173";
+      params += "&redirect_uri=" + encodeURIComponent(kc.redirectUri);
 
       if (oauth.pkceCodeVerifier) {
         params += "&code_verifier=" + oauth.pkceCodeVerifier;
@@ -1136,8 +1136,8 @@ function Keycloak(config) {
     }
 
     console.log(`${TAG} oauth `, oauth)
-    var oauthState = callbackStorage.get(oauth.session_state);
-    console.log(`${TAG} oauthState `, oauthState)
+    var oauthState = callbackStorage.get(oauth.state);
+
     if (oauthState) {
       oauth.valid = true;
       oauth.redirectUri = oauthState.redirectUri;
@@ -1217,7 +1217,7 @@ function Keycloak(config) {
     if (parsed && parsed.oauthParams) {
       console.log("parsed.oauthParams ", parsed.oauthParams);
       if (kc.flow === "standard" || kc.flow === "hybrid") {
-        if ((parsed.oauthParams.code || parsed.oauthParams.error) && (parsed.oauthParams.session_state || parsed.oauthParams.state)) {
+        if ((parsed.oauthParams.code || parsed.oauthParams.error) && (parsed.oauthParams.state)) {
           parsed.oauthParams.newUrl = newUrl;
           return parsed.oauthParams;
         }
@@ -1613,25 +1613,29 @@ function Keycloak(config) {
         return scope;
       };
 
-      const getDeviceAuthInfo = (options, codeVerifier) => {
-        console.log(`${TAG} starting authentication `, codeVerifier);
+      const getDeviceAuthInfo = (options) => {
+        console.log(`${TAG} starting authentication `);
         var url = getRealmUrl() + "/auth-custom/device?";
         var req = new XMLHttpRequest();
         var scope = getScope(options);
+
+        var state = createUUID();
         var nonce = createUUID();
 
-        var redirectUri = "https://localhost:5173";
-        var state = createUUID();
+        var redirectUri = kc.redirectUri || "http://localhost";
+        console.log(`${TAG} redirectUri `, redirectUri);
+        console.log(`${TAG} kc `, kc);
+
         var callbackState = {
           state: state,
           nonce: nonce,
-          pkceCodeVerifier: codeVerifier,
           redirectUri: encodeURIComponent(redirectUri),
         };
+
         if (options && options.prompt) {
           callbackState.prompt = options.prompt;
         }
-        console.log("before open");
+
         req.open("POST", url, true);
         req.setRequestHeader("Accept", "application/json");
         req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
@@ -1639,17 +1643,24 @@ function Keycloak(config) {
         params += "&response_mode=" + encodeURIComponent(kc.responseMode);
         params += "&response_type=" + encodeURIComponent(kc.responseType);
         params += "&scope=" + encodeURIComponent(scope);
-        params += "&pgs_player_id=" + encodeURIComponent("nina_local");
+        params += "&pgs_player_id=" + encodeURIComponent("bushra_local");
+        params += "&redirect_uri=" + encodeURIComponent(redirectUri);
         params += "&state=" + encodeURIComponent(state);
         params += "&nonce=" + encodeURIComponent(nonce);
 
         if (kc.pkceMethod) {
+          var codeVerifier = generateCodeVerifier(96);
           callbackState.pkceCodeVerifier = codeVerifier;
           var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
           params += "&code_challenge=" + pkceChallenge;
           params += "&code_challenge_method=" + kc.pkceMethod;
+          params += "&code_verifier=" + codeVerifier;
         }
+
         callbackStorage.add(callbackState);
+        console.log(`${TAG} localStorage `, localStorage);
+
+
         // url += "client_id=" + encodeURIComponent(kc.clientId);
         // url += "&response_mode=" + encodeURIComponent(kc.responseMode);
         // url += "&response_type=" + encodeURIComponent(kc.responseType);
@@ -1662,7 +1673,7 @@ function Keycloak(config) {
 
 
         var promise = createPromise();
-        console.log("createPromise");
+
         req.onreadystatechange = function () {
           if (req.readyState == 4) {
             if (req.status == 200) {
@@ -1676,6 +1687,7 @@ function Keycloak(config) {
         };
 
         req.send(params);
+
         return promise.promise;
       };
 
@@ -1713,14 +1725,12 @@ function Keycloak(config) {
         var info = undefined;
         var promise = createPromise();
         try {
-          var state = createUUID();
-          var codeVerifier = generateCodeVerifier(96);
-
-          info = await getDeviceAuthInfo(options, codeVerifier);
+          console.log("before getDeviceAuthInfo")
+          info = await getDeviceAuthInfo(options);
+          console.log("after getDeviceAuthInfo")
           if (info.redirect_uri){          
             console.log("info code received info ", JSON.stringify(info));
-            const oauth = parseCallback(info.redirect_uri);
-            oauth.pkceCodeVerifier = codeVerifier;
+            const oauth = parseCallback(info.redirect_uri);          
             processCallback(oauth, promise);
             return promise.promise;
           }else{
@@ -1765,7 +1775,6 @@ function Keycloak(config) {
 
       return {
         login: function (options) {
-          console.log("login as device flow");
           return deviceLogin(options);
         },
 
@@ -2063,6 +2072,7 @@ function Keycloak(config) {
       if (!state) {
         return;
       }
+
       var key = "kc-callback-" + state;
       var value = localStorage.getItem(key);
       if (value) {
