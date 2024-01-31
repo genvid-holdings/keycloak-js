@@ -1608,6 +1608,7 @@ function Keycloak(config) {
       };
 
       const getDeviceAuthInfo = (options) => {
+        logInfo(`${TAG} starting device flow auth`);
         var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
         var req = new XMLHttpRequest();
         var scope = getScope(options);
@@ -1711,7 +1712,7 @@ function Keycloak(config) {
         try {
           info = await getDeviceAuthInfo(options);
           if (info.redirect_uri){          
-            console.debug(`${TAG} pgs auth info: `, JSON.stringify(info));
+            console.debug(`${TAG} device flow with pgs auth info: `, JSON.stringify(info));
             const oauth = parseCallback(info.redirect_uri);          
             processCallback(oauth, promise);
             return promise.promise;
