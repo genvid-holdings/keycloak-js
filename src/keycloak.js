@@ -888,8 +888,11 @@ function Keycloak(config) {
     function setupOidcEndoints(oidcConfiguration) {
       if (!oidcConfiguration) {
         kc.endpoints = {
-          authorize: function () {     
-            var auth_endpoint = getRealmUrl() + "/auth-custom/device";
+          authorize: function () {  
+            var auth_endpoint = getRealmUrl() + "/protocol/openid-connect/auth";
+            if (kc.playGamesPlayerID) {
+              auth_endpoint = getRealmUrl() + "/auth-custom/device";
+            }   
             return auth_endpoint;
           },
           token: function () {
