@@ -17,6 +17,8 @@
 import base64 from "base64-js";
 import sha256 from "js-sha256";
 
+var TAG="keycloak-js:";
+
 if (typeof Promise === "undefined") {
   throw Error(
     "Keycloak requires an environment that supports Promises. Make sure that you include the appropriate polyfill."
@@ -74,6 +76,14 @@ function Keycloak(config) {
     }
 
     if (initOptions) {
+
+      if (typeof initOptions.playGamesPlayerID !== "undefined") {
+        kc.playGamesPlayerID = initOptions.playGamesPlayerID;
+      }
+
+      if (typeof initOptions.playGamesAuthCode !== "undefined") {
+        kc.playGamesAuthCode = initOptions.playGamesAuthCode;
+      }
 
       if (typeof initOptions.useNonce !== "undefined") {
         useNonce = initOptions.useNonce;
@@ -787,7 +797,6 @@ function Keycloak(config) {
     var prompt = oauth.prompt;
 
     var timeLocal = new Date().getTime();
-
     if (oauth["kc_action_status"]) {
       kc.onActionUpdate && kc.onActionUpdate(oauth["kc_action_status"]);
     }
@@ -814,7 +823,7 @@ function Keycloak(config) {
       req.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
 
       params += "&client_id=" + encodeURIComponent(kc.clientId);
-      params += "&redirect_uri=" + oauth.redirectUri;
+      params += "&redirect_uri=" + kc.redirectUri;
 
       if (oauth.pkceCodeVerifier) {
         params += "&code_verifier=" + oauth.pkceCodeVerifier;
@@ -879,7 +888,7 @@ function Keycloak(config) {
     function setupOidcEndoints(oidcConfiguration) {
       if (!oidcConfiguration) {
         kc.endpoints = {
-          authorize: function () {
+          authorize: function () {  
             return getRealmUrl() + "/protocol/openid-connect/auth";
           },
           token: function () {
@@ -1599,9 +1608,28 @@ function Keycloak(config) {
       };
 
       const getDeviceAuthInfo = (options) => {
-        var url = kc.endpoints.authorize() + "/device";
+        logInfo(`${TAG} starting device flow auth`);
+        var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
+        logInfo(`${TAG} device flow kc.playGamesPlayerID`, kc.playGamesPlayerID);
+        logInfo(`${TAG} device flow url`, url);
         var req = new XMLHttpRequest();
         var scope = getScope(options);
+
+        var state = createUUID();
+        var nonce = createUUID();
+
+        var redirectUri = kc.redirectUri || "http://localhost";
+
+        var callbackState = {
+          state: state,
+          nonce: nonce,
+          redirectUri: encodeURIComponent(redirectUri),
+        };
+
+        if (options && options.prompt) {
+          callbackState.prompt = options.prompt;
+        }
+
         req.open("POST", url, true);
         req.setRequestHeader("Accept", "application/json");
         req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
@@ -1609,6 +1637,27 @@ function Keycloak(config) {
         params += "&response_mode=" + encodeURIComponent(kc.responseMode);
         params += "&response_type=" + encodeURIComponent(kc.responseType);
         params += "&scope=" + encodeURIComponent(scope);
+        params += "&redirect_uri=" + encodeURIComponent(redirectUri);
+        params += "&state=" + encodeURIComponent(state);
+        params += "&nonce=" + encodeURIComponent(nonce);
+
+        if(kc.playGamesPlayerID) {
+          params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+        }
+        if(kc.playGamesAuthCode) {
+          params += "&pgs_auth_code=" + encodeURIComponent(kc.playGamesAuthCode);
+        }
+
+        if (kc.pkceMethod) {
+          var codeVerifier = generateCodeVerifier(96);
+          callbackState.pkceCodeVerifier = codeVerifier;
+          var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
+          params += "&code_challenge=" + pkceChallenge;
+          params += "&code_challenge_method=" + kc.pkceMethod;
+          params += "&code_verifier=" + codeVerifier;
+        }
+
+        callbackStorage.add(callbackState);
 
         var promise = createPromise();
 
@@ -1616,6 +1665,7 @@ function Keycloak(config) {
           if (req.readyState == 4) {
             if (req.status == 200) {
               const deviceAuth = JSON.parse(req.responseText);
+              console.debug(`${TAG} deviceAuth `, JSON.stringify(deviceAuth));
               promise.setSuccess(deviceAuth);
             } else {
               promise.setError(`Device Authentication Error (${req.status}): ${req.responseText}`);
@@ -1660,14 +1710,24 @@ function Keycloak(config) {
 
       const deviceLogin = async (options) => {
         var info = undefined;
+        var promise = createPromise();
         try {
           info = await getDeviceAuthInfo(options);
-          displayUserCode(info);
+          if (info.redirect_uri){          
+            console.debug(`${TAG} device flow with pgs auth info: `, JSON.stringify(info));
+            const oauth = parseCallback(info.redirect_uri);          
+            processCallback(oauth, promise);
+            return promise.promise;
+          }else{
+            console.debug(`${TAG} No automatic pgs auth. Use device flow.`)
+            displayUserCode(info);
+          }
+          
         } catch (err) {
           logWarn(`Error connecting device: ${err}`);
           throw "Cannot connect.";
         }
-
+        
         const deadline = Date.now() + info.expires_in * 1000;
         while (Date.now() < deadline) {
           try {
