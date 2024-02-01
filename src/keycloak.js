@@ -1610,6 +1610,8 @@ function Keycloak(config) {
       const getDeviceAuthInfo = (options) => {
         logInfo(`${TAG} starting device flow auth`);
         var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
+        logInfo(`${TAG} device flow kc.playGamesPlayerID`, kc.playGamesPlayerID);
+        logInfo(`${TAG} device flow url`, url);
         var req = new XMLHttpRequest();
         var scope = getScope(options);
 
@@ -1663,7 +1665,7 @@ function Keycloak(config) {
           if (req.readyState == 4) {
             if (req.status == 200) {
               const deviceAuth = JSON.parse(req.responseText);
-              console.debug(`${TAG} deviceAuth `, deviceAuth);
+              console.debug(`${TAG} deviceAuth `, JSON.stringify(deviceAuth));
               promise.setSuccess(deviceAuth);
             } else {
               promise.setError(`Device Authentication Error (${req.status}): ${req.responseText}`);
