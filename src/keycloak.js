@@ -371,18 +371,24 @@ function Keycloak(config) {
     var info = undefined;
     var promise = createPromise();
     try {
-      console.log(`${TAG} kc.login. Call authenticateWithPGS`);
-      info = await authenticateWithPGS(options);
-      console.log(`${TAG} kc.login. info: `, info);
-      if (info.pgsAuthResponse){          
-        const oauth = parseCallback(info.pgsAuthResponse);  
-        console.log(`${TAG} kc.login. oauth: `, oauth);        
-        processCallback(oauth, promise);
-        return promise.promise;
+      if(kc.playGamesPlayerID) {
+        console.log(`${TAG} kc.login. Call authenticateWithPGS`);
+        info = await authenticateWithPGS(options);
+        console.log(`${TAG} kc.login. info: `, info);
+        if (info.pgsAuthResponse){          
+          const oauth = parseCallback(info.pgsAuthResponse);  
+          console.log(`${TAG} kc.login. oauth: `, oauth);   
+          processCallback(oauth, promise);
+          return promise.promise;
+        }else{
+          console.debug(`${TAG} No automatic pgs auth. Use kc login.`);
+          return adapter.login(options);
+        }
       }else{
-        console.debug(`${TAG} No automatic pgs auth. Use kc login.`)
-        return adapter.login(options);
-      }
+          console.debug(`${TAG} No PlayerID. Use kc login.`);
+          return adapter.login(options);
+        }
+      
       
     } catch (err) {
       logWarn(`Error during authentication: ${err}`);
@@ -954,7 +960,6 @@ function Keycloak(config) {
           }
         }
       };
-      console.log(`${TAG} processCallback params: `, params);
 
       req.send(params);
     }
@@ -1239,7 +1244,6 @@ function Keycloak(config) {
   }
 
   function parseCallback(url) {
-    logInfo(`${TAG} parseCallback url`, url);
     var oauth = parseCallbackUrl(url);
     if (!oauth) {
       return;
@@ -1360,7 +1364,6 @@ function Keycloak(config) {
     // interface of the custom promise type previously used by the API
     var p = {
       setSuccess: function (result) {
-        console.log(`${TAG} setSuccess result `, result);
         p.resolve(result);
       },
 
@@ -1716,9 +1719,11 @@ function Keycloak(config) {
         return scope;
       };
 
-      const getDeviceAuthInfo = (options) => {
+      const getDeviceAuthInfo = async (options) => {
         logInfo(`${TAG} starting device flow auth`);
-        authenticateWithDevice(options);
+        const response = authenticateWithDevice(options);
+        logInfo(`${TAG} authenticateWithDevice response `, response);
+        return response;
       };
 
       const getToken = (info) => {
@@ -1756,9 +1761,9 @@ function Keycloak(config) {
         var promise = createPromise();
         try {
           info = await getDeviceAuthInfo(options);
-          if (info.redirect_uri){          
+          if (info && info.pgsAuthResponse){          
             console.debug(`${TAG} device flow with pgs auth info: `, JSON.stringify(info));
-            const oauth = parseCallback(info.redirect_uri);          
+            const oauth = parseCallback(info.pgsAuthResponse);          
             processCallback(oauth, promise);
             return promise.promise;
           }else{
