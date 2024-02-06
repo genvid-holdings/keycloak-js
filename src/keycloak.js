@@ -401,7 +401,7 @@ function Keycloak(config) {
     var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
     logInfo(`${TAG} authenticateWithDevice url`, url);
     const response = await buildAuthRequestWithBodyParams(options, url);
-    logInfo(`${TAG} authenticateWithPGS response`, response);
+    logInfo(`${TAG} authenticateWithDevice response`, response);
     return response;
   }
 
