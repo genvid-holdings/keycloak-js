@@ -362,6 +362,8 @@ function Keycloak(config) {
       promise.setError(error);
     });
 
+    
+
     return promise.promise;
   };
 
@@ -377,21 +379,22 @@ function Keycloak(config) {
     })
   };
 
-  const authenticateWithPGS = async (options) => {
+  const authenticateWithPGS = (options) => {
     var url = getRealmUrl() + "/auth-custom/pgs";
-    buildRequestWithBodyParams(options, url);
+    logInfo(`${TAG} authenticateWithPGS url`, url);
+    buildAuthRequestWithBodyParams(options, url);
   }
 
-  const authenticateWithDevice = async (options) => {
+  const authenticateWithDevice = (options) => {
     var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
-    buildRequestWithBodyParams(options, url);
+    logInfo(`${TAG} authenticateWithDevice url`, url);
+    buildAuthRequestWithBodyParams(options, url);
   }
 
-  const buildRequestWithBodyParams = async (options, url) => {
-    logInfo(`${TAG} buildRequestWithBodyParams kc.playGamesPlayerID`, kc.playGamesPlayerID);
-    logInfo(`${TAG} buildRequestWithBodyParams url`, url);
+  const buildAuthRequestWithBodyParams = (options, url) => {
+    logInfo(`${TAG} buildAuthRequestWithBodyParams kc:`, JSON.stringify(kc));
     var req = new XMLHttpRequest();
-    var scope = getScope(options);
+    var scope = 'openid';
 
     var state = createUUID();
     var nonce = createUUID();
@@ -443,10 +446,10 @@ function Keycloak(config) {
       if (req.readyState == 4) {
         if (req.status == 200) {
           const authResponse = JSON.parse(req.responseText);
-          console.debug(`${TAG} buildRequestWithBodyParams authResponse `, JSON.stringify(authResponse));
+          console.debug(`${TAG} buildAuthRequestWithBodyParams authResponse `, JSON.stringify(authResponse));
           promise.setSuccess(authResponse);
         } else {
-          promise.setError(`buildRequestWithBodyParams Error (${req.status}): ${req.responseText}`);
+          promise.setError(`buildAuthRequestWithBodyParams Error (${req.status}): ${req.responseText}`);
         }
       }
     };
