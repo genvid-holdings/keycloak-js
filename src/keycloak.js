@@ -366,8 +366,91 @@ function Keycloak(config) {
   };
 
   kc.login = function (options) {
-    return adapter.login(options);
+    console.log(`${TAG} kc.login. Call authenticateWithPGS`);
+    var url = getRealmUrl() + "/auth-custom/pgs";
+    silentlyAuthenticateWithPGS(options, url).then(pgsResponse => {
+      if(pgsResponse.status == 200) {
+        return pgsResponse;
+      }
+      else {
+        return adapter.login(options);
+      }
+    })
   };
+
+  const silentlyAuthenticateWithPGS = async (options, url) => {
+    buildRequestWithBodyParams(options, url);
+  }
+
+  const buildRequestWithBodyParams = async (options, url) => {
+    logInfo(`${TAG} buildRequestWithBodyParams kc.playGamesPlayerID`, kc.playGamesPlayerID);
+    logInfo(`${TAG} buildRequestWithBodyParams url`, url);
+    var req = new XMLHttpRequest();
+    var scope = getScope(options);
+
+    var state = createUUID();
+    var nonce = createUUID();
+
+    var redirectUri = kc.redirectUri || "http://localhost";
+
+    var callbackState = {
+      state: state,
+      nonce: nonce,
+      redirectUri: encodeURIComponent(redirectUri),
+    };
+
+    if (options && options.prompt) {
+      callbackState.prompt = options.prompt;
+    }
+
+    req.open("POST", url, true);
+    req.setRequestHeader("Accept", "application/json");
+    req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    var params = "client_id=" + encodeURIComponent(kc.clientId);
+    params += "&response_mode=" + encodeURIComponent(kc.responseMode);
+    params += "&response_type=" + encodeURIComponent(kc.responseType);
+    params += "&scope=" + encodeURIComponent(scope);
+    params += "&redirect_uri=" + encodeURIComponent(redirectUri);
+    params += "&state=" + encodeURIComponent(state);
+    params += "&nonce=" + encodeURIComponent(nonce);
+
+    if(kc.playGamesPlayerID) {
+      params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+    }
+    if(kc.playGamesAuthCode) {
+      params += "&pgs_auth_code=" + encodeURIComponent(kc.playGamesAuthCode);
+    }
+
+    if (kc.pkceMethod) {
+      var codeVerifier = generateCodeVerifier(96);
+      callbackState.pkceCodeVerifier = codeVerifier;
+      var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
+      params += "&code_challenge=" + pkceChallenge;
+      params += "&code_challenge_method=" + kc.pkceMethod;
+      params += "&code_verifier=" + codeVerifier;
+    }
+
+    callbackStorage.add(callbackState);
+
+    var promise = createPromise();
+
+    req.onreadystatechange = function () {
+      if (req.readyState == 4) {
+        if (req.status == 200) {
+          const authResponse = JSON.parse(req.responseText);
+          console.debug(`${TAG} buildRequestWithBodyParams authResponse `, JSON.stringify(authResponse));
+          promise.setSuccess(authResponse);
+        } else {
+          promise.setError(`buildRequestWithBodyParams Error (${req.status}): ${req.responseText}`);
+        }
+      }
+    };
+
+    req.send(params);
+
+    return promise.promise;
+
+  }
 
   function generateRandomData(len) {
     // use web crypto APIs if possible
