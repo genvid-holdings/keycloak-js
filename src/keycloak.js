@@ -393,22 +393,18 @@ function Keycloak(config) {
 
   const authenticateWithPGS = async (options) => {
     var url = getRealmUrl() + "/auth-custom/pgs";
-    logInfo(`${TAG} authenticateWithPGS url`, url);
     const response = await buildAuthRequestWithBodyParams(options, url);
-    logInfo(`${TAG} authenticateWithPGS response`, response);
     return response;
   }
 
   const authenticateWithDevice = async (options) => {
-    var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
-    logInfo(`${TAG} authenticateWithDevice url`, url);
+    var url = kc.endpoints.authorize() + "/device";
     const response = await buildAuthRequestWithBodyParams(options, url);
-    logInfo(`${TAG} authenticateWithDevice response`, response);
     return response;
   }
 
   const buildAuthRequestWithBodyParams = (options, url) => {
-    logInfo(`${TAG} buildAuthRequestWithBodyParams kc:`, JSON.stringify(kc));
+    console.debug(`${TAG} buildAuthRequestWithBodyParams url:`, url);
     var req = new XMLHttpRequest();
     var scope = 'openid';
 
@@ -1723,7 +1719,6 @@ function Keycloak(config) {
         req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
         var params = "client_id=" + encodeURIComponent(kc.clientId);
         params += "&grant_type=urn:ietf:params:oauth:grant-type:device_code";
-        // params += '&grant_type=urn:ietf:params:oauth:grant-type:authorization_code';
         params += "&device_code=" + encodeURIComponent(info.device_code);
         req.withCredentials = true;
 
@@ -1732,6 +1727,7 @@ function Keycloak(config) {
         req.onreadystatechange = function () {
           if (req.readyState == 4) {
             if (req.status == 200) {
+              console.log(`getToken req.responseText `, req.responseText);
               const token = JSON.parse(req.responseText);
               promise.setSuccess(token);
             } else {
