@@ -388,8 +388,6 @@ function Keycloak(config) {
           console.debug(`${TAG} No PlayerID. Use kc login.`);
           return adapter.login(options);
         }
-      
-      
     } catch (err) {
       logWarn(`Error during authentication: ${err}`);
     }
@@ -465,7 +463,9 @@ function Keycloak(config) {
     req.onreadystatechange = function () {
       if (req.readyState == 4) {
         if (req.status == 200) {
-          const authResponse = JSON.parse(req.responseText);
+          const responseText = req.responseText !== undefined && req.responseText !== null && req.responseText.constructor == Object 
+          ? req.responseText: JSON.stringify({status_code:'non_json_response'});
+          const authResponse = JSON.parse(responseText);
           console.debug(`${TAG} buildAuthRequestWithBodyParams authResponse `, JSON.stringify(authResponse));
           promise.setSuccess(authResponse);
         } else {
