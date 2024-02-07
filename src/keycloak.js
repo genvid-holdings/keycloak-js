@@ -372,12 +372,10 @@ function Keycloak(config) {
     var promise = createPromise();
     try {
       if(kc.playGamesPlayerID) {
-        console.log(`${TAG} kc.login. Call authenticateWithPGS`);
+        console.debug(`${TAG} kc.login. Call authenticateWithPGS`);
         info = await authenticateWithPGS(options);
-        console.log(`${TAG} kc.login. info: `, info);
         if (info.pgsAuthResponse){          
           const oauth = parseCallback(info.pgsAuthResponse);  
-          console.log(`${TAG} kc.login. oauth: `, oauth);   
           processCallback(oauth, promise);
           return promise.promise;
         }else{
@@ -463,9 +461,7 @@ function Keycloak(config) {
     req.onreadystatechange = function () {
       if (req.readyState == 4) {
         if (req.status == 200) {
-          const responseText = req.responseText !== undefined && req.responseText !== null && req.responseText.constructor == Object 
-          ? req.responseText: JSON.stringify({status_code:'non_json_response'});
-          const authResponse = JSON.parse(responseText);
+          const authResponse = JSON.parse(req.responseText);
           console.debug(`${TAG} buildAuthRequestWithBodyParams authResponse `, JSON.stringify(authResponse));
           promise.setSuccess(authResponse);
         } else {
@@ -1719,13 +1715,6 @@ function Keycloak(config) {
         return scope;
       };
 
-      const getDeviceAuthInfo = async (options) => {
-        logInfo(`${TAG} starting device flow auth`);
-        const response = authenticateWithDevice(options);
-        logInfo(`${TAG} authenticateWithDevice response `, response);
-        return response;
-      };
-
       const getToken = (info) => {
         var url = kc.endpoints.token();
         var req = new XMLHttpRequest();
@@ -1758,19 +1747,9 @@ function Keycloak(config) {
 
       const deviceLogin = async (options) => {
         var info = undefined;
-        var promise = createPromise();
         try {
-          info = await getDeviceAuthInfo(options);
-          if (info && info.pgsAuthResponse){          
-            console.debug(`${TAG} device flow with pgs auth info: `, JSON.stringify(info));
-            const oauth = parseCallback(info.pgsAuthResponse);          
-            processCallback(oauth, promise);
-            return promise.promise;
-          }else{
-            console.debug(`${TAG} No automatic pgs auth. Use device flow.`)
-            displayUserCode(info);
-          }
-          
+          info = await authenticateWithDevice(options);
+          displayUserCode(info);
         } catch (err) {
           logWarn(`Error connecting device: ${err}`);
           throw "Cannot connect.";
