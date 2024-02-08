@@ -379,15 +379,15 @@ function Keycloak(config) {
           processCallback(oauth, promise);
           return promise.promise;
         }else{
-          console.debug(`${TAG} No automatic pgs auth. Use kc login.`);
+          console.debug(`${TAG} No automatic PGS auth. Use KC login options.`);
           return adapter.login(options);
         }
       }else{
-          console.debug(`${TAG} No PlayerID. Use kc login.`);
+          console.debug(`${TAG} No PlayerID. Use KC login options.`);
           return adapter.login(options);
         }
     } catch (err) {
-      logWarn(`Error during authentication: ${err}`);
+      logWarn(`Error during login: ${err}`);
     }
   };
 
@@ -399,30 +399,29 @@ function Keycloak(config) {
 
   const authenticateWithDevice = async (options) => {
     var url = kc.endpoints.authorize() + "/device";
-    const response = await buildAuthRequestWithBodyParams(options, url);
+    const response = await buildAuthRequestWithBodyParams(options, url, true);
     return response;
   }
 
-  const buildAuthRequestWithBodyParams = (options, url) => {
-    console.debug(`${TAG} buildAuthRequestWithBodyParams url:`, url);
-    var req = new XMLHttpRequest();
-    var scope = 'openid';
-
-    var state = createUUID();
-    var nonce = createUUID();
-
-    var redirectUri = kc.redirectUri || "http://localhost";
-
-    var callbackState = {
-      state: state,
-      nonce: nonce,
-      redirectUri: encodeURIComponent(redirectUri),
-    };
-
-    if (options && options.prompt) {
-      callbackState.prompt = options.prompt;
+  const getScope = (options) => {
+    var scope = (options && options.scope) || kc.scope;
+    if (!scope) {
+      // if scope is not set, default to "openid"
+      scope = "openid";
+    } else if (scope.indexOf("openid") === -1) {
+      // if openid scope is missing, prefix the given scopes with it
+      scope = "openid " + scope;
     }
+    return scope;
+  }
 
+  const buildAuthRequestWithBodyParams = (options, url, isDeviceFlow=false) => {
+    console.debug(`${TAG} buildAuthRequestWithBodyParams url:`, url);
+    console.debug(`${TAG} buildAuthRequestWithBodyParams isDeviceFlow:`, isDeviceFlow);
+    console.debug(`${TAG} buildAuthRequestWithBodyParams options:`, options);
+
+    var req = new XMLHttpRequest();
+    var scope = getScope(options);
     req.open("POST", url, true);
     req.setRequestHeader("Accept", "application/json");
     req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
@@ -430,27 +429,44 @@ function Keycloak(config) {
     params += "&response_mode=" + encodeURIComponent(kc.responseMode);
     params += "&response_type=" + encodeURIComponent(kc.responseType);
     params += "&scope=" + encodeURIComponent(scope);
-    params += "&redirect_uri=" + encodeURIComponent(redirectUri);
-    params += "&state=" + encodeURIComponent(state);
-    params += "&nonce=" + encodeURIComponent(nonce);
 
-    if(kc.playGamesPlayerID) {
-      params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
-    }
-    if(kc.playGamesAuthCode) {
-      params += "&pgs_auth_code=" + encodeURIComponent(kc.playGamesAuthCode);
-    }
+    if(!isDeviceFlow) {
+      var state = createUUID();
+      var nonce = createUUID();
 
-    if (kc.pkceMethod) {
-      var codeVerifier = generateCodeVerifier(96);
-      callbackState.pkceCodeVerifier = codeVerifier;
-      var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
-      params += "&code_challenge=" + pkceChallenge;
-      params += "&code_challenge_method=" + kc.pkceMethod;
-      params += "&code_verifier=" + codeVerifier;
-    }
+      var redirectUri = kc.redirectUri || "http://localhost";
 
-    callbackStorage.add(callbackState);
+      var callbackState = {
+        state: state,
+        nonce: nonce,
+        redirectUri: encodeURIComponent(redirectUri),
+      };
+
+      if (options && options.prompt) {
+        callbackState.prompt = options.prompt;
+      }
+
+      params += "&redirect_uri=" + encodeURIComponent(redirectUri);
+      params += "&state=" + encodeURIComponent(state);
+      params += "&nonce=" + encodeURIComponent(nonce);
+
+      if(kc.playGamesPlayerID) {
+        params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+      }
+      if(kc.playGamesAuthCode) {
+        params += "&pgs_auth_code=" + encodeURIComponent(kc.playGamesAuthCode);
+      }
+
+      if (kc.pkceMethod) {
+        var codeVerifier = generateCodeVerifier(96);
+        callbackState.pkceCodeVerifier = codeVerifier;
+        var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
+        params += "&code_challenge=" + pkceChallenge;
+        params += "&code_challenge_method=" + kc.pkceMethod;
+        params += "&code_verifier=" + codeVerifier;
+      }
+      callbackStorage.add(callbackState);
+    }
 
     var promise = createPromise();
 
@@ -1699,18 +1715,6 @@ function Keycloak(config) {
           openUrl(info.verification_uri_complete);
         });
 
-      const getScope = (options) => {
-        var scope = (options && options.scope) || kc.scope;
-        if (!scope) {
-          // if scope is not set, default to "openid"
-          scope = "openid";
-        } else if (scope.indexOf("openid") === -1) {
-          // if openid scope is missing, prefix the given scopes with it
-          scope = "openid " + scope;
-        }
-        return scope;
-      };
-
       const getToken = (info) => {
         var url = kc.endpoints.token();
         var req = new XMLHttpRequest();
@@ -1727,7 +1731,6 @@ function Keycloak(config) {
         req.onreadystatechange = function () {
           if (req.readyState == 4) {
             if (req.status == 200) {
-              console.log(`getToken req.responseText `, req.responseText);
               const token = JSON.parse(req.responseText);
               promise.setSuccess(token);
             } else {
@@ -1750,7 +1753,7 @@ function Keycloak(config) {
           logWarn(`Error connecting device: ${err}`);
           throw "Cannot connect.";
         }
-        
+
         const deadline = Date.now() + info.expires_in * 1000;
         while (Date.now() < deadline) {
           try {
