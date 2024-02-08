@@ -417,8 +417,6 @@ function Keycloak(config) {
 
   const buildAuthRequestWithBodyParams = (options, url, isDeviceFlow=false) => {
     console.debug(`${TAG} buildAuthRequestWithBodyParams url:`, url);
-    console.debug(`${TAG} buildAuthRequestWithBodyParams isDeviceFlow:`, isDeviceFlow);
-    console.debug(`${TAG} buildAuthRequestWithBodyParams options:`, options);
 
     var req = new XMLHttpRequest();
     var scope = getScope(options);
