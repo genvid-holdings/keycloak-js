@@ -365,9 +365,124 @@ function Keycloak(config) {
     return promise.promise;
   };
 
-  kc.login = function (options) {
-    return adapter.login(options);
+  kc.login = async function (options) {
+    var info = undefined;
+    var promise = createPromise();
+    try {
+      if(kc.playGamesPlayerID) {
+        console.debug(`${TAG} kc.login. Call authenticateWithPGS`);
+        info = await authenticateWithPGS(options);
+        if (info.pgsAuthResponse){          
+          const oauth = parseCallback(info.pgsAuthResponse);  
+          processCallback(oauth, promise);
+          return promise.promise;
+        }else{
+          console.debug(`${TAG} No automatic PGS auth. Use KC login options.`);
+          return adapter.login(options);
+        }
+      }else{
+          console.debug(`${TAG} No PlayerID. Use KC login options.`);
+          return adapter.login(options);
+        }
+    } catch (err) {
+      logWarn(`Error during login: ${err}`);
+    }
   };
+
+  const authenticateWithPGS = async (options) => {
+    var url = getRealmUrl() + "/auth-custom/pgs";
+    const response = await buildAuthRequestWithBodyParams(options, url);
+    return response;
+  }
+
+  const authenticateWithDevice = async (options) => {
+    var url = kc.endpoints.authorize() + "/device";
+    const response = await buildAuthRequestWithBodyParams(options, url, true);
+    return response;
+  }
+
+  const getScope = (options) => {
+    var scope = (options && options.scope) || kc.scope;
+    if (!scope) {
+      // if scope is not set, default to "openid"
+      scope = "openid";
+    } else if (scope.indexOf("openid") === -1) {
+      // if openid scope is missing, prefix the given scopes with it
+      scope = "openid " + scope;
+    }
+    return scope;
+  }
+
+  const buildAuthRequestWithBodyParams = (options, url, isDeviceFlow=false) => {
+    console.debug(`${TAG} buildAuthRequestWithBodyParams url:`, url);
+
+    var req = new XMLHttpRequest();
+    var scope = getScope(options);
+    req.open("POST", url, true);
+    req.setRequestHeader("Accept", "application/json");
+    req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    var params = "client_id=" + encodeURIComponent(kc.clientId);
+    params += "&response_mode=" + encodeURIComponent(kc.responseMode);
+    params += "&response_type=" + encodeURIComponent(kc.responseType);
+    params += "&scope=" + encodeURIComponent(scope);
+
+    if(!isDeviceFlow) {
+      var state = createUUID();
+      var nonce = createUUID();
+
+      var redirectUri = kc.redirectUri || "http://localhost";
+
+      var callbackState = {
+        state: state,
+        nonce: nonce,
+        redirectUri: encodeURIComponent(redirectUri),
+      };
+
+      if (options && options.prompt) {
+        callbackState.prompt = options.prompt;
+      }
+
+      params += "&redirect_uri=" + encodeURIComponent(redirectUri);
+      params += "&state=" + encodeURIComponent(state);
+      params += "&nonce=" + encodeURIComponent(nonce);
+
+      if(kc.playGamesPlayerID) {
+        params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+      }
+      if(kc.playGamesAuthCode) {
+        params += "&pgs_auth_code=" + encodeURIComponent(kc.playGamesAuthCode);
+      }
+
+      if (kc.pkceMethod) {
+        var codeVerifier = generateCodeVerifier(96);
+        callbackState.pkceCodeVerifier = codeVerifier;
+        var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
+        params += "&code_challenge=" + pkceChallenge;
+        params += "&code_challenge_method=" + kc.pkceMethod;
+        params += "&code_verifier=" + codeVerifier;
+      }
+      callbackStorage.add(callbackState);
+    }
+
+    var promise = createPromise();
+
+    req.onreadystatechange = function () {
+      if (req.readyState == 4) {
+        if (req.status == 200) {
+          const authResponse = JSON.parse(req.responseText);
+          console.debug(`${TAG} buildAuthRequestWithBodyParams authResponse `, JSON.stringify(authResponse));
+          promise.setSuccess(authResponse);
+        } else {
+          promise.setError(`buildAuthRequestWithBodyParams Error (${req.status}): ${req.responseText}`);
+        }
+      }
+    };
+
+    req.send(params);
+
+    return promise.promise;
+
+  }
 
   function generateRandomData(len) {
     // use web crypto APIs if possible
@@ -792,6 +907,7 @@ function Keycloak(config) {
   }
 
   function processCallback(oauth, promise) {
+    
     var code = oauth.code;
     var error = oauth.error;
     var prompt = oauth.prompt;
@@ -1595,89 +1711,6 @@ function Keycloak(config) {
           openUrl(info.verification_uri_complete);
         });
 
-      const getScope = (options) => {
-        var scope = (options && options.scope) || kc.scope;
-        if (!scope) {
-          // if scope is not set, default to "openid"
-          scope = "openid";
-        } else if (scope.indexOf("openid") === -1) {
-          // if openid scope is missing, prefix the given scopes with it
-          scope = "openid " + scope;
-        }
-        return scope;
-      };
-
-      const getDeviceAuthInfo = (options) => {
-        logInfo(`${TAG} starting device flow auth`);
-        var url = kc.playGamesPlayerID ? getRealmUrl() + "/auth-custom/device" : kc.endpoints.authorize() + "/device";
-        logInfo(`${TAG} device flow kc.playGamesPlayerID`, kc.playGamesPlayerID);
-        logInfo(`${TAG} device flow url`, url);
-        var req = new XMLHttpRequest();
-        var scope = getScope(options);
-
-        var state = createUUID();
-        var nonce = createUUID();
-
-        var redirectUri = kc.redirectUri || "http://localhost";
-
-        var callbackState = {
-          state: state,
-          nonce: nonce,
-          redirectUri: encodeURIComponent(redirectUri),
-        };
-
-        if (options && options.prompt) {
-          callbackState.prompt = options.prompt;
-        }
-
-        req.open("POST", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-        var params = "client_id=" + encodeURIComponent(kc.clientId);
-        params += "&response_mode=" + encodeURIComponent(kc.responseMode);
-        params += "&response_type=" + encodeURIComponent(kc.responseType);
-        params += "&scope=" + encodeURIComponent(scope);
-        params += "&redirect_uri=" + encodeURIComponent(redirectUri);
-        params += "&state=" + encodeURIComponent(state);
-        params += "&nonce=" + encodeURIComponent(nonce);
-
-        if(kc.playGamesPlayerID) {
-          params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
-        }
-        if(kc.playGamesAuthCode) {
-          params += "&pgs_auth_code=" + encodeURIComponent(kc.playGamesAuthCode);
-        }
-
-        if (kc.pkceMethod) {
-          var codeVerifier = generateCodeVerifier(96);
-          callbackState.pkceCodeVerifier = codeVerifier;
-          var pkceChallenge = generatePkceChallenge(kc.pkceMethod, codeVerifier);
-          params += "&code_challenge=" + pkceChallenge;
-          params += "&code_challenge_method=" + kc.pkceMethod;
-          params += "&code_verifier=" + codeVerifier;
-        }
-
-        callbackStorage.add(callbackState);
-
-        var promise = createPromise();
-
-        req.onreadystatechange = function () {
-          if (req.readyState == 4) {
-            if (req.status == 200) {
-              const deviceAuth = JSON.parse(req.responseText);
-              console.debug(`${TAG} deviceAuth `, JSON.stringify(deviceAuth));
-              promise.setSuccess(deviceAuth);
-            } else {
-              promise.setError(`Device Authentication Error (${req.status}): ${req.responseText}`);
-            }
-          }
-        };
-
-        req.send(params);
-
-        return promise.promise;
-      };
-
       const getToken = (info) => {
         var url = kc.endpoints.token();
         var req = new XMLHttpRequest();
@@ -1686,7 +1719,6 @@ function Keycloak(config) {
         req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
         var params = "client_id=" + encodeURIComponent(kc.clientId);
         params += "&grant_type=urn:ietf:params:oauth:grant-type:device_code";
-        // params += '&grant_type=urn:ietf:params:oauth:grant-type:authorization_code';
         params += "&device_code=" + encodeURIComponent(info.device_code);
         req.withCredentials = true;
 
@@ -1710,24 +1742,14 @@ function Keycloak(config) {
 
       const deviceLogin = async (options) => {
         var info = undefined;
-        var promise = createPromise();
         try {
-          info = await getDeviceAuthInfo(options);
-          if (info.redirect_uri){          
-            console.debug(`${TAG} device flow with pgs auth info: `, JSON.stringify(info));
-            const oauth = parseCallback(info.redirect_uri);          
-            processCallback(oauth, promise);
-            return promise.promise;
-          }else{
-            console.debug(`${TAG} No automatic pgs auth. Use device flow.`)
-            displayUserCode(info);
-          }
-          
+          info = await authenticateWithDevice(options);
+          displayUserCode(info);
         } catch (err) {
           logWarn(`Error connecting device: ${err}`);
           throw "Cannot connect.";
         }
-        
+
         const deadline = Date.now() + info.expires_in * 1000;
         while (Date.now() < deadline) {
           try {
