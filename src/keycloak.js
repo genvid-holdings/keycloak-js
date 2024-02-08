@@ -362,8 +362,6 @@ function Keycloak(config) {
       promise.setError(error);
     });
 
-    
-
     return promise.promise;
   };
 
