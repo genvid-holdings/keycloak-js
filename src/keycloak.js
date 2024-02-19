@@ -389,9 +389,9 @@ function Keycloak(config) {
     }
   };
 
-  const authenticateWithPGS = async (options) => {
+  const authenticateWithPGS = async (options, accessToken = null) => {
     var url = getRealmUrl() + "/auth-custom/pgs";
-    const response = await buildAuthRequestWithBodyParams(options, url);
+    const response = await buildAuthRequestWithBodyParams(options, url, false, accessToken);
     return response;
   }
 
@@ -413,7 +413,7 @@ function Keycloak(config) {
     return scope;
   }
 
-  const buildAuthRequestWithBodyParams = (options, url, isDeviceFlow=false) => {
+  const buildAuthRequestWithBodyParams = (options, url, isDeviceFlow=false, accessToken=null) => {
     console.debug(`${TAG} buildAuthRequestWithBodyParams url:`, url);
 
     var req = new XMLHttpRequest();
@@ -478,6 +478,9 @@ function Keycloak(config) {
       }
     };
 
+    if ( accessToken){
+      params += "&access_token=" + accessToken;
+    }
     req.send(params);
 
     return promise.promise;
@@ -1743,8 +1746,8 @@ function Keycloak(config) {
       const deviceLogin = async (options) => {
         var info = undefined;
         try {
-          info = await authenticateWithDevice(options);
-          displayUserCode(info);
+           info = await authenticateWithDevice(options);
+           displayUserCode(info);
         } catch (err) {
           logWarn(`Error connecting device: ${err}`);
           throw "Cannot connect.";
@@ -1762,7 +1765,10 @@ function Keycloak(config) {
               tokenResponse["id_token"],
               timeLocal
             );
+
+            info = await authenticateWithPGS(options, tokenResponse["access_token"]); 
             kc.onAuthSuccess && kc.onAuthSuccess();
+
             return;
           } catch (err) {
             // TODO: check errors to filter expected errors.
