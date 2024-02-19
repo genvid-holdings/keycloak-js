@@ -1743,6 +1743,34 @@ function Keycloak(config) {
         return promise.promise;
       };
 
+      const deviceLogout = (info) => {
+        var url = kc.endpoints.logout();
+        var req = new XMLHttpRequest();
+        req.open("GET", url, true);
+        req.setRequestHeader("Accept", "application/json");
+        req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+        var params = "client_id=" + encodeURIComponent(kc.clientId);
+        params += "&grant_type=urn:ietf:params:oauth:grant-type:device_code";
+        params += "&device_code=" + encodeURIComponent(info.device_code);
+        req.withCredentials = true;
+
+        var promise = createPromise();
+
+        req.onreadystatechange = function () {
+          if (req.readyState == 4) {
+            if (req.status == 200) {
+              const token = JSON.parse(req.responseText);
+              promise.setSuccess();
+            } else {
+              promise.setError(`Get Token Error (${req.status}): ${req.responseText}`);
+            }
+          }
+        };
+
+        req.send(params);
+
+        return promise.promise;
+      };
       const deviceLogin = async (options) => {
         var info = undefined;
         try {
@@ -1792,11 +1820,7 @@ function Keycloak(config) {
         },
 
         logout: function (options) {
-          var url = kc.endpoints.logout();
-          url += "?client_id=" + encodeURIComponent(kc.clientId);
-          openUrl(url);
-          // TODO: No way to determine when and if the logout happen.
-          return createPromise().promise;
+          return deviceLogout(options);
         },
 
         register: function (options) {
