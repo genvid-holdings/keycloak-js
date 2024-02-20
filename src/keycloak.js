@@ -478,7 +478,7 @@ function Keycloak(config) {
       }
     };
 
-    if ( accessToken){
+    if (accessToken) {
       params += "&access_token=" + accessToken;
     }
     req.send(params);
@@ -1800,9 +1800,10 @@ function Keycloak(config) {
               timeLocal
             );
             info = await authenticateWithPGS(options, tokenResponse["access_token"]); 
-            kc.onAuthSuccess && kc.onAuthSuccess();
-
-            return;
+            if (info.pgsAuthResponse){          
+              kc.onAuthSuccess && kc.onAuthSuccess();
+              return;
+            }
           } catch (err) {
             // TODO: check errors to filter expected errors.
             logInfo(`Error retrieving token: ${err}`);
