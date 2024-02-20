@@ -1371,6 +1371,7 @@ function Keycloak(config) {
     // interface of the custom promise type previously used by the API
     var p = {
       setSuccess: function (result) {
+        console.log("!!! setSuccess");
         p.resolve(result);
       },
 
@@ -1744,23 +1745,28 @@ function Keycloak(config) {
       };
 
       const deviceLogout = (info) => {
+        //var url = getRealmUrl() + "/auth-custom/logout";
         var url = kc.endpoints.logout();
         var req = new XMLHttpRequest();
-        req.open("GET", url, true);
+        req.open("POST", url, true);
         req.setRequestHeader("Accept", "application/json");
         req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
         var params = "client_id=" + encodeURIComponent(kc.clientId);
-        params += "&grant_type=urn:ietf:params:oauth:grant-type:device_code";
-        params += "&device_code=" + encodeURIComponent(info.device_code);
+        params += "&refresh_token=" + encodeURIComponent(kc.refreshToken);
+        params += "&access_token=" + encodeURIComponent(kc.token);
+        params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+        params += "&user_id=" + encodeURIComponent(kc.idTokenParsed.sub);
+
         req.withCredentials = true;
 
         var promise = createPromise();
-
         req.onreadystatechange = function () {
           if (req.readyState == 4) {
-            if (req.status == 200) {
-              const token = JSON.parse(req.responseText);
+            console.log("ready state", JSON.stringify(req));
+
+            if (req.status == 204) {              
               promise.setSuccess();
+              window.location.reload();               
             } else {
               promise.setError(`Get Token Error (${req.status}): ${req.responseText}`);
             }
@@ -1793,7 +1799,6 @@ function Keycloak(config) {
               tokenResponse["id_token"],
               timeLocal
             );
-
             info = await authenticateWithPGS(options, tokenResponse["access_token"]); 
             kc.onAuthSuccess && kc.onAuthSuccess();
 
