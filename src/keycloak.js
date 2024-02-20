@@ -1371,7 +1371,6 @@ function Keycloak(config) {
     // interface of the custom promise type previously used by the API
     var p = {
       setSuccess: function (result) {
-        console.log("!!! setSuccess");
         p.resolve(result);
       },
 
@@ -1745,8 +1744,7 @@ function Keycloak(config) {
       };
 
       const deviceLogout = (info) => {
-        //var url = getRealmUrl() + "/auth-custom/logout";
-        var url = kc.endpoints.logout();
+        var url = getRealmUrl() + "/auth-custom/pgs-unlink";        
         var req = new XMLHttpRequest();
         req.open("POST", url, true);
         req.setRequestHeader("Accept", "application/json");
