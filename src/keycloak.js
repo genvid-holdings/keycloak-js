@@ -487,6 +487,33 @@ function Keycloak(config) {
 
   }
 
+  const pgsUnlink = async () => {
+    var url = getRealmUrl() + "/auth-custom/pgs-unlink";
+    var req = new XMLHttpRequest();
+    req.open("POST", url, true);
+    req.setRequestHeader("Accept", "application/json");
+    req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    var params = "client_id=" + encodeURIComponent(kc.clientId);
+    params += "&access_token=" + encodeURIComponent(kc.token);
+    params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+    params += "&user_id=" + encodeURIComponent(kc.idTokenParsed.sub);
+
+    var promise = createPromise();
+    req.onreadystatechange = function () {
+      if (req.readyState == 4) {
+        if (req.status == 204) {
+          promise.setSuccess(req);
+        } else {
+          promise.setError(`PGS unlink Error (${req.status}): ${req.responseText}`);
+        }
+      }
+    };
+
+    req.send(params);
+
+    return promise.promise;
+  };
+
   function generateRandomData(len) {
     // use web crypto APIs if possible
     var array = null;
@@ -646,8 +673,18 @@ function Keycloak(config) {
     return url;
   };
 
-  kc.logout = function (options) {
-    return adapter.logout(options);
+  kc.logout = async function (options) {
+    try {
+      const unlinkResponse = await pgsUnlink();
+      if (unlinkResponse.status == 204) {
+        console.debug(`${TAG} PGS player unlinked successfully.`);
+      }
+    } catch (err) {
+      console.error(`${TAG} Error during PGS unlinking: `, JSON.stringify(err));
+    } finally {
+      console.debug(`${TAG} Called logout.`);
+      return adapter.logout(options);
+    }
   };
 
   kc.createLogoutUrl = function (options) {
@@ -1743,6 +1780,34 @@ function Keycloak(config) {
         return promise.promise;
       };
 
+      const deviceLogout = async () => {
+        var url = kc.endpoints.logout();
+        var req = new XMLHttpRequest();
+        req.open("POST", url, true);
+        req.setRequestHeader("Accept", "application/json");
+        req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+        var params = "client_id=" + encodeURIComponent(kc.clientId);
+        params += "&refresh_token=" + encodeURIComponent(kc.refreshToken);
+
+        req.withCredentials = true;
+
+        var promise = createPromise();
+        req.onreadystatechange = function () {
+          if (req.readyState == 4) {
+            if (req.status == 204) {            
+              promise.setSuccess();
+              window.location.reload();               
+            } else {
+              promise.setError(`Device Logout Error (${req.status}): ${req.responseText}`);
+            }
+          }
+        };
+
+        req.send(params);
+
+        return promise.promise;
+      };
+
       const deviceLogin = async (options) => {
         var info = undefined;
         try {
@@ -1765,7 +1830,6 @@ function Keycloak(config) {
               tokenResponse["id_token"],
               timeLocal
             );
-
             info = await authenticateWithPGS(options, tokenResponse["access_token"]); 
             if (info.pgsAuthResponse){          
               kc.onAuthSuccess && kc.onAuthSuccess();
@@ -1793,11 +1857,7 @@ function Keycloak(config) {
         },
 
         logout: function (options) {
-          var url = kc.endpoints.logout();
-          url += "?client_id=" + encodeURIComponent(kc.clientId);
-          openUrl(url);
-          // TODO: No way to determine when and if the logout happen.
-          return createPromise().promise;
+          return deviceLogout(options);
         },
 
         register: function (options) {
