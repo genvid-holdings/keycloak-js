@@ -487,6 +487,37 @@ function Keycloak(config) {
 
   }
 
+  const pgsUnlink = async () => {
+    var url = getRealmUrl() + "/auth-custom/pgs-unlink";
+    var req = new XMLHttpRequest();
+    req.open("POST", url, true);
+    req.setRequestHeader("Accept", "application/json");
+    req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    var params = "client_id=" + encodeURIComponent(kc.clientId);
+    params += "&access_token=" + encodeURIComponent(kc.token);
+    params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
+    params += "&user_id=" + encodeURIComponent(kc.idTokenParsed.sub);
+
+    req.withCredentials = true;
+
+    var promise = createPromise();
+    req.onreadystatechange = function () {
+      if (req.readyState == 4) {
+        console.log(`${TAG} pgs unlink response `, JSON.stringify(req));
+        if (req.status == 200) {
+          const unlinkResponse = JSON.parse(req.responseText);          
+          promise.setSuccess(unlinkResponse);
+        } else {
+          promise.setError(`PGS unlink Error (${req.status}): ${req.responseText}`);
+        }
+      }
+    };
+
+    req.send(params);
+
+    return promise.promise;
+  };
+
   function generateRandomData(len) {
     // use web crypto APIs if possible
     var array = null;
@@ -1371,7 +1402,6 @@ function Keycloak(config) {
     // interface of the custom promise type previously used by the API
     var p = {
       setSuccess: function (result) {
-        console.log("!!! setSuccess");
         p.resolve(result);
       },
 
@@ -1744,8 +1774,9 @@ function Keycloak(config) {
         return promise.promise;
       };
 
-      const deviceLogout = (info) => {
-        //var url = getRealmUrl() + "/auth-custom/logout";
+      const deviceLogout = async () => {
+        const unlinkResponse = await pgsUnlink();
+        console.log(`${TAG} unlinkResponse before calling logout `, JSON.stringify(unlinkResponse));
         var url = kc.endpoints.logout();
         var req = new XMLHttpRequest();
         req.open("POST", url, true);
@@ -1753,18 +1784,13 @@ function Keycloak(config) {
         req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
         var params = "client_id=" + encodeURIComponent(kc.clientId);
         params += "&refresh_token=" + encodeURIComponent(kc.refreshToken);
-        params += "&access_token=" + encodeURIComponent(kc.token);
-        params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
-        params += "&user_id=" + encodeURIComponent(kc.idTokenParsed.sub);
 
         req.withCredentials = true;
 
         var promise = createPromise();
         req.onreadystatechange = function () {
           if (req.readyState == 4) {
-            console.log("ready state", JSON.stringify(req));
-
-            if (req.status == 204) {              
+            if (req.status == 204) {            
               promise.setSuccess();
               window.location.reload();               
             } else {
@@ -1777,6 +1803,7 @@ function Keycloak(config) {
 
         return promise.promise;
       };
+
       const deviceLogin = async (options) => {
         var info = undefined;
         try {
