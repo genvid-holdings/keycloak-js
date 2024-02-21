@@ -498,15 +498,11 @@ function Keycloak(config) {
     params += "&pgs_player_id=" + encodeURIComponent(kc.playGamesPlayerID);
     params += "&user_id=" + encodeURIComponent(kc.idTokenParsed.sub);
 
-    req.withCredentials = true;
-
     var promise = createPromise();
     req.onreadystatechange = function () {
       if (req.readyState == 4) {
-        console.log(`${TAG} pgs unlink response `, JSON.stringify(req));
-        if (req.status == 200) {
-          const unlinkResponse = JSON.parse(req.responseText);          
-          promise.setSuccess(unlinkResponse);
+        if (req.status == 204) {
+          promise.setSuccess(req);
         } else {
           promise.setError(`PGS unlink Error (${req.status}): ${req.responseText}`);
         }
@@ -677,8 +673,18 @@ function Keycloak(config) {
     return url;
   };
 
-  kc.logout = function (options) {
-    return adapter.logout(options);
+  kc.logout = async function (options) {
+    try {
+      const unlinkResponse = await pgsUnlink();
+      if (unlinkResponse.status == 204) {
+        console.debug(`${TAG} PGS player unlinked successfully.`);
+      }
+    } catch (err) {
+      console.error(`${TAG} Error during PGS unlinking: `, JSON.stringify(err));
+    } finally {
+      console.debug(`${TAG} Called logout.`);
+      return adapter.logout(options);
+    }
   };
 
   kc.createLogoutUrl = function (options) {
@@ -1775,8 +1781,6 @@ function Keycloak(config) {
       };
 
       const deviceLogout = async () => {
-        const unlinkResponse = await pgsUnlink();
-        console.log(`${TAG} unlinkResponse before calling logout `, JSON.stringify(unlinkResponse));
         var url = kc.endpoints.logout();
         var req = new XMLHttpRequest();
         req.open("POST", url, true);
@@ -1794,7 +1798,7 @@ function Keycloak(config) {
               promise.setSuccess();
               window.location.reload();               
             } else {
-              promise.setError(`Get Token Error (${req.status}): ${req.responseText}`);
+              promise.setError(`Device Logout Error (${req.status}): ${req.responseText}`);
             }
           }
         };
