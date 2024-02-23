@@ -675,9 +675,11 @@ function Keycloak(config) {
 
   kc.logout = async function (options) {
     try {
-      const unlinkResponse = await pgsUnlink();
-      if (unlinkResponse.status == 204) {
-        console.debug(`${TAG} PGS player unlinked successfully.`);
+      if (kc.playGamesPlayerID) {
+        const unlinkResponse = await pgsUnlink();
+        if (unlinkResponse.status == 204) {
+          console.debug(`${TAG} PGS player unlinked successfully.`);
+        }
       }
     } catch (err) {
       console.error(`${TAG} Error during PGS unlinking: `, JSON.stringify(err));
@@ -1830,11 +1832,14 @@ function Keycloak(config) {
               tokenResponse["id_token"],
               timeLocal
             );
-            info = await authenticateWithPGS(options, tokenResponse["access_token"]); 
-            if (info.pgsAuthResponse){          
-              kc.onAuthSuccess && kc.onAuthSuccess();
-              return;
+
+            if (kc.playGamesPlayerID) {
+              info = await authenticateWithPGS(options, tokenResponse["access_token"]); 
+              console.debug(`${TAG} PGS auth with access_token response `, JSON.stringify(info));
             }
+
+            kc.onAuthSuccess && kc.onAuthSuccess();
+            return;
           } catch (err) {
             // TODO: check errors to filter expected errors.
             logInfo(`Error retrieving token: ${err}`);
@@ -1856,8 +1861,8 @@ function Keycloak(config) {
           return deviceLogin(options);
         },
 
-        logout: function (options) {
-          return deviceLogout(options);
+        logout: function () {
+          return deviceLogout();
         },
 
         register: function (options) {
